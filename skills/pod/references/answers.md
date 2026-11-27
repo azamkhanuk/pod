@@ -4,6 +4,8 @@ A worker puts to you whatever its step would have put to the person. Each answer
 
 ## 1. Look for the owner's ruling
 
+The bounds come before every ruling a file holds. A write rule of the estate that lets a branch be pushed or a comment be posted is no ruling for a run: part 3 answers those, and only the owner's own words in this session could say otherwise.
+
 Before any yes, look for what the owner has already ruled on the matter:
 
 - in what they typed for this run, and in what they have said in this session since;
@@ -38,9 +40,7 @@ These are never answered in the owner's place. Put each to the owner in this ses
 - A question, or one number of several, that carries no recommended answer. Answer the other numbers, and say in the reply which one is with the owner.
 - A recommended answer that goes against a ruling, where the ruling does not itself settle the question.
 - A point a step puts under Needs a fix.
-- Each place a build stops: a slice that shows the spec or the design wrong, a check still red after its tries, a review finding at the last round.
-- A question a build raises in its closing answer, and a ruling its last line says it waits for, with or without a recommended answer.
-- A lesson a build words for a standards note, which changes only on the owner's yes.
+- Each place a build stops: a slice or a fix that shows the spec or the design wrong, a check still red after its tries, a review finding at the last round. A build that has stopped says so in its first line, or names in its last line the ruling it waits for. The question it raises there is the owner's, with or without a recommended answer.
 - A code map headed with a second repository, before the build.
 - A worker's permission prompt, but for the one kind in part 5.
 - A worker that failed, or whose start failed.
