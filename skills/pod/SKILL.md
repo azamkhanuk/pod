@@ -58,7 +58,7 @@ A run that is waiting on the owner, or that failed, clears nothing: its work tre
 
 When the last step has closed:
 
-1. **Clean.** `git -C <the work tree> status --porcelain --ignored` prints nothing: every draft is in the map and nothing is uncommitted. Where it prints anything, leave the work tree as it is and say what is in it.
+1. **Clean.** `git -C <the work tree> status --porcelain` prints nothing: nothing is uncommitted, and nothing untracked is left. Then `git -C <the work tree> status --porcelain --ignored` shows what git ignores there. A line under the map's folder, which in a work tree sits at the place `context-central where` gives it in the main checkout, is a draft that was never taken into the map. Where the first prints anything, or the second shows such a draft, leave the work tree as it is and say what is in it. Any other ignored file, such as what a test run or a build leaves, goes with the work tree.
 2. **The workers.** Release each one not yet released. Where a release comes back unknown, look at the worker with `orca orchestration worker-show` and try once more. Never close a terminal by hand.
 3. **The work tree.** Remove it with `orca worktree rm`, by its `id`, with no flag that forces the removal and none that deletes the branch. The branch and its commits stay, and the marker goes with the work tree.
 4. **The run note.** Write what was cleared, and what was not and why.
