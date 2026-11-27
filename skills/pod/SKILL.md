@@ -44,6 +44,7 @@ Do these in order, and start no worker until each has passed. A stop here is one
    - A worker waiting for permission: `references/answers.md`, part 5.
 5. **The closing answer.** Write the step into the run note. Then read the closing answer for what comes next.
    - Each point under Needs a fix, and each thing its last line says waits on the person, goes to the owner first. Two things do not: a yes or no to a tracker brief is answered no, and a choice with a recommended answer is taken on a standing yes.
+   - A build is the exception to that second thing. A question a build raises, and a ruling its last line says it waits for, are the owner's, whatever is recommended under them: no standing yes sets a build going again, or sends its spec or its design back to be changed.
    - The next step is the command its last line names after `Next:`. Where it names two, such as implement, or design first, take the one the closing answer recommends.
    - Where it names no step, the run ends.
 6. **Before a build.** Where the next step is implement, read the head of the item's code map. Where it is headed with a second repository, start no build: tell the owner, and wait.

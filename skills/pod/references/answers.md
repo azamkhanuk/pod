@@ -18,7 +18,7 @@ Where a ruling covers the question, it is the answer, whatever the worker recomm
 
 ## 2. A standing yes
 
-Where no ruling covers it, and the question or the choice carries a recommended answer:
+Where no ruling covers it, the question or the choice carries a recommended answer, and it is not one of the things part 4 keeps for the owner:
 
 > A standing yes, given by the coordinator in the owner's place on <date>, to the recommended answer of each of <the numbers>. It is not the owner's own ruling: write it down as a standing yes of that date.
 
@@ -39,6 +39,8 @@ These are never answered in the owner's place. Put each to the owner in this ses
 - A recommended answer that goes against a ruling, where the ruling does not itself settle the question.
 - A point a step puts under Needs a fix.
 - Each place a build stops: a slice that shows the spec or the design wrong, a check still red after its tries, a review finding at the last round.
+- A question a build raises in its closing answer, and a ruling its last line says it waits for, with or without a recommended answer.
+- A lesson a build words for a standards note, which changes only on the owner's yes.
 - A code map headed with a second repository, before the build.
 - A worker's permission prompt, but for the one kind in part 5.
 - A worker that failed, or whose start failed.
