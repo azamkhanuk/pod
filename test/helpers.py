@@ -32,16 +32,17 @@ def run_program(home, args=(), stdin="", cwd=None, extra=None):
         text=True,
         cwd=str(cwd or home),
         env=environment(home, extra),
+        timeout=60,
     )
 
 
-def run_install(home, args=()):
+def run_install(home, args=(), extra=None):
     return subprocess.run(
         ["/bin/sh", str(INSTALL), *args],
         capture_output=True,
         text=True,
         cwd=str(home),
-        env=environment(home),
+        env=environment(home, extra),
     )
 
 

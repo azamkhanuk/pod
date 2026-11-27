@@ -8,8 +8,9 @@ LINKS = {
     ".agents/skills/pod": str(REPO / "skills" / "pod"),
     ".claude/skills/pod": "../../.agents/skills/pod",
     ".copilot/skills/pod": "../../.agents/skills/pod",
-    ".claude/hooks/pod-bounds.py": str(REPO / "hooks" / "pod-bounds.py"),
 }
+PROGRAM_PLACE = ".claude/hooks/pod-bounds.py"
+PROGRAM_SOURCE = REPO / "hooks" / "pod-bounds.py"
 
 
 def holds_entries(settings):
@@ -21,13 +22,16 @@ def holds_entries(settings):
 
 
 class Install(unittest.TestCase):
-    def test_an_empty_home_folder_gets_the_four_links_and_the_hook_entries(self):
+    def test_an_empty_home_folder_gets_the_three_links_the_program_and_the_hook_entries(self):
         home = scratch(self)
         result = run_install(home)
         self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
         for place, target in LINKS.items():
             with self.subTest(place=place):
                 self.assertEqual(os.readlink(home / place), target)
+        installed = home / PROGRAM_PLACE
+        self.assertFalse(installed.is_symlink())
+        self.assertEqual(installed.read_bytes(), PROGRAM_SOURCE.read_bytes())
         self.assertTrue(holds_entries(settings_file(home)))
         self.assertEqual(result.stdout.splitlines()[-1], "All good.")
 
@@ -65,6 +69,55 @@ class Install(unittest.TestCase):
         missing = [line for line in result.stdout.splitlines() if line.startswith("missing ")]
         self.assertEqual(len(missing), 1)
         self.assertIn(".copilot/skills/pod", missing[0])
+
+    def test_the_check_says_the_installed_program_differs_once_it_is_out_of_date_and_an_install_mends_it(self):
+        home = scratch(self)
+        run_install(home)
+        installed = home / PROGRAM_PLACE
+        installed.write_text("an older program\n")
+        checked = run_install(home, ["--check"])
+        self.assertEqual(checked.returncode, 1)
+        self.assertIn("differs " + str(installed), checked.stdout)
+        self.assertEqual(installed.read_text(), "an older program\n")
+        mended = run_install(home)
+        self.assertEqual(mended.returncode, 0)
+        self.assertEqual(installed.read_bytes(), PROGRAM_SOURCE.read_bytes())
+
+    def test_a_link_left_at_the_programs_place_by_an_older_install_becomes_a_copy(self):
+        home = scratch(self)
+        installed = home / PROGRAM_PLACE
+        installed.parent.mkdir(parents=True)
+        os.symlink(PROGRAM_SOURCE, installed)
+        result = run_install(home)
+        self.assertEqual(result.returncode, 0, result.stdout)
+        self.assertFalse(installed.is_symlink())
+        self.assertEqual(installed.read_bytes(), PROGRAM_SOURCE.read_bytes())
+
+    def test_the_check_says_a_link_is_broken_where_what_it_points_at_is_gone(self):
+        home = scratch(self)
+        run_install(home)
+        os.remove(home / ".agents/skills/pod")
+        result = run_install(home, ["--check"])
+        self.assertEqual(result.returncode, 1)
+        self.assertIn("missing " + str(home / ".agents/skills/pod"), result.stdout)
+        self.assertIn("broken " + str(home / ".claude/skills/pod"), result.stdout)
+        self.assertIn("broken " + str(home / ".copilot/skills/pod"), result.stdout)
+
+    def test_a_second_settings_folder_that_is_not_there_is_named_and_not_made(self):
+        home = scratch(self)
+        mistyped = home / "no such profile"
+        result = run_install(home, ["--config-dir", str(mistyped)])
+        self.assertEqual(result.returncode, 1)
+        self.assertIn("no such folder " + str(mistyped), result.stdout)
+        self.assertFalse(mistyped.exists())
+        self.assertNotEqual(result.stdout.splitlines()[-1], "All good.")
+
+    def test_a_python_that_is_not_there_is_named_and_nothing_is_made(self):
+        home = scratch(self)
+        result = run_install(home, extra={"POD_PYTHON": str(home / "no-python")})
+        self.assertEqual(result.returncode, 1)
+        self.assertEqual(result.stdout.strip(), "missing " + str(home / "no-python"))
+        self.assertEqual(os.listdir(home), [])
 
     def test_a_second_install_says_ok_of_everything_and_writes_nothing(self):
         home = scratch(self)

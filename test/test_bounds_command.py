@@ -60,6 +60,17 @@ class Marker(unittest.TestCase):
         self.assertEqual(result.returncode, 1)
         self.assertIn("no git work tree", result.stderr)
 
+    def test_set_refuses_a_main_checkout(self):
+        home = scratch(self)
+        main, _ = make_work_tree(home)
+        add_hook_entries(home)
+        text = home / "standing.md"
+        text.write_text(STANDING_TEXT)
+        result = run_program(home, ["set", "--worktree", str(main), "--text-file", str(text)])
+        self.assertEqual(result.returncode, 1)
+        self.assertIn("main checkout", result.stderr)
+        self.assertFalse((main / ".git" / "pod-bounds.md").exists())
+
     def test_set_refuses_a_text_with_no_words(self):
         home = scratch(self)
         main, side = make_work_tree(home)
@@ -156,6 +167,37 @@ class HookEntries(unittest.TestCase):
         self.assertEqual(theirs.read_text(), "an older copy\n")
         ours = settings.parent / (theirs.name + "-pod")
         self.assertEqual(ours.read_text(), '{"model": "sonnet"}\n')
+
+    def test_a_second_change_on_one_day_keeps_the_first_copy(self):
+        home = scratch(self)
+        settings = settings_file(home)
+        settings.parent.mkdir(parents=True)
+        settings.write_text('{"model": "sonnet"}\n')
+        add_hook_entries(home)
+        settings.write_text('{"model": "opus"}\n')
+        add_hook_entries(home)
+        copies = [name for name in os.listdir(settings.parent) if name.startswith("settings.json.bak-")]
+        self.assertEqual(len(copies), 1)
+        self.assertEqual((settings.parent / copies[0]).read_text(), '{"model": "sonnet"}\n')
+
+    def test_add_writes_through_a_settings_file_that_is_a_link_and_leaves_the_link(self):
+        home = scratch(self)
+        kept = home / "dotfiles" / "settings.json"
+        kept.parent.mkdir()
+        kept.write_text('{"model": "sonnet"}\n')
+        settings = settings_file(home)
+        settings.parent.mkdir(parents=True)
+        os.symlink(kept, settings)
+        add_hook_entries(home)
+        self.assertTrue(settings.is_symlink())
+        self.assertEqual(len(entries(kept, "PreToolUse")), 1)
+        self.assertEqual(json.loads(kept.read_text())["model"], "sonnet")
+
+    def test_add_takes_a_settings_file_named_with_no_folder(self):
+        home = scratch(self)
+        result = run_program(home, ["hook-entry", "add", "--settings", "settings.json"], cwd=home)
+        self.assertEqual(result.returncode, 0, result.stderr)
+        self.assertEqual(len(entries(home / "settings.json", "SessionStart")), 1)
 
     def test_a_second_add_changes_nothing(self):
         home = scratch(self)

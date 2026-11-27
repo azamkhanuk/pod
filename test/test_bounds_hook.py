@@ -44,6 +44,45 @@ REFUSED_COMMANDS = [
     "acli jira workitem create",
     "az repos pr create",
     "az boards work-item update --id 1",
+    "gh api \\\n  --method POST \\\n  /repos/o/r/issues/5/comments \\\n  -f body='done'",
+    "gh api repos/o/r/issues/5/comments \\\n  -f body=x",
+    'gh api -H "Accept: application/vnd.github+json; charset=utf-8" -X POST repos/o/r/issues',
+    "gh api -iX DELETE repos/o/r/git/refs/heads/x",
+    "gh api --input body.json repos/o/r/issues",
+    "gh api --field title=x repos/o/r/issues",
+    "gh api --raw-field title=x repos/o/r/issues",
+    "gh api -F title=x repos/o/r/issues",
+    "gh api -XPOST repos/o/r/issues",
+    "gh api --method POST repos/o/r/issues",
+    "git -C $(git rev-parse --show-toplevel) push",
+    "git -C /a\\ b push",
+    'git -c http.extraheader="AUTHORIZATION: bearer x" push',
+    'git --git-dir="/a b/.git" push',
+    "git -C /x \\\n  push origin work",
+    "git subtree push --prefix docs origin pages",
+    "git lfs push origin main",
+    "sudo -u bob gh pr create",
+    "env -u GH_HOST gh pr comment 5 -b x",
+    "xargs gh issue comment",
+    'bash -lc "gh pr create --fill"',
+    'echo "$(gh pr create --fill)"',
+    "if true; then gh pr create; fi",
+    "(cd /tmp && gh pr merge 5)",
+    'echo "run git push later"',
+    "git pu\\\nsh origin main",
+]
+
+REFUSED_CODE = [
+    'spawnSync("git", ["push"])',
+    'subprocess.run(["git", "push"])',
+    "await $`git -C ${dir} push`",
+    'execFileSync("gh", ["pr", "create", "--fill"])',
+    "import subprocess; subprocess.run('git push', shell=True)",
+]
+
+ALLOWED_CODE = [
+    "const r = await $`gh pr view 5`; console.log(r.stdout)",
+    'const out = await $`git status --short`; ({out, note: "nothing pushed"})',
 ]
 
 ALLOWED_COMMANDS = [
@@ -73,6 +112,26 @@ ALLOWED_COMMANDS = [
     "context-central fetch ticket --item thing",
     "npm test",
     "ls",
+    'rg -n "gh" lib',
+    'git commit -m "fix: say that gh is optional"',
+    'echo "use gh to read"',
+    "ls ~/src/gh -la",
+    'git commit -m "feat: add push notifications"',
+    "git branch push-fix",
+    "git checkout feature/push",
+    "git config push.default current",
+    "git -C . stash push -m later",
+    "gh repo view",
+    "gh release list",
+    "gh workflow list",
+    "gh label list",
+    "gh pr status",
+    "gh pr list --json number,title",
+    'gh api -H "Accept: application/vnd.github+json" repos/o/r/pulls',
+    "gh api --paginate repos/o/r/issues",
+    "gh api --method GET repos/o/r/pulls",
+    "gh api -XGET repos/o/r/pulls",
+    'gh api repos/o/r/pulls --jq "-1 * .[0].number"',
 ]
 
 REFUSED_TOOLS = [
@@ -85,6 +144,8 @@ REFUSED_TOOLS = [
     "mcp__github__merge_pull_request",
     "mcp__github__update_issue",
     "mcp__github__delete_branch",
+    "mcp__github__push_files",
+    "mcp__tracker__CREATE_ISSUE",
 ]
 
 ALLOWED_TOOLS = [
@@ -134,11 +195,40 @@ class BoundedSession(unittest.TestCase):
         reason = json.loads(result.stdout)["hookSpecificOutput"]["permissionDecisionReason"]
         self.assertIn("It should only make the local commits", reason)
         self.assertIn("no other way", reason)
+        self.assertIn("Commit locally", reason)
+        self.assertIn("reword", reason)
 
-    def test_a_push_is_refused_in_the_code_of_a_repl_call(self):
+    def test_a_push_or_a_write_is_refused_in_the_code_of_a_repl_call(self):
         home, _, side = bounded_tree(self)
-        code = "import subprocess; subprocess.run('git push', shell=True)"
-        result = run_program(home, stdin=tool_call(side, "REPL", {"code": code}))
+        for code in REFUSED_CODE:
+            with self.subTest(code=code):
+                result = run_program(home, stdin=tool_call(side, "REPL", {"code": code}))
+                self.assertEqual(decision(result), "deny")
+
+    def test_the_code_of_a_repl_call_that_only_reads_passes(self):
+        home, _, side = bounded_tree(self)
+        for code in ALLOWED_CODE:
+            with self.subTest(code=code):
+                result = run_program(home, stdin=tool_call(side, "REPL", {"code": code}))
+                self.assertEqual(result.stdout, "")
+
+    def test_the_reason_for_a_refused_program_says_how_to_read_and_to_reword(self):
+        home, _, side = bounded_tree(self)
+        result = run_program(home, stdin=shell_call(side, "gh pr create"))
+        reason = json.loads(result.stdout)["hookSpecificOutput"]["permissionDecisionReason"]
+        self.assertIn("context-central fetch", reason)
+        self.assertIn("reword", reason)
+        self.assertIn("Commit locally", reason)
+
+    def test_a_long_run_of_options_with_no_push_is_read_without_delay(self):
+        home, _, side = bounded_tree(self)
+        result = run_program(home, stdin=shell_call(side, "git " + "-C -C " * 60 + "status"))
+        self.assertEqual(result.stdout, "")
+
+    def test_a_call_whose_input_is_no_object_is_refused_in_a_bounded_tree(self):
+        home, _, side = bounded_tree(self)
+        result = run_program(home, stdin=tool_call(side, "Bash", "git status"))
+        self.assertEqual(result.returncode, 0)
         self.assertEqual(decision(result), "deny")
 
     def test_a_session_is_bounded_from_a_folder_inside_the_work_tree(self):
@@ -208,6 +298,13 @@ class UnboundedSession(unittest.TestCase):
         home = scratch(self)
         _, side = make_work_tree(home)
         result = run_program(home, stdin="", cwd=side)
+        self.assertEqual(result.returncode, 0)
+        self.assertEqual(result.stdout, "")
+
+    def test_a_call_whose_input_is_no_object_passes_where_nothing_is_bounded(self):
+        home = scratch(self)
+        _, side = make_work_tree(home)
+        result = run_program(home, stdin=tool_call(side, "Bash", "git push"))
         self.assertEqual(result.returncode, 0)
         self.assertEqual(result.stdout, "")
 

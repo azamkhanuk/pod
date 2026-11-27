@@ -16,9 +16,11 @@ A personal skill. `/pod` and one piece of work makes the session it is typed in 
 ./install.sh --check
 ```
 
-The first makes four links, `~/.agents/skills/pod`, `~/.claude/skills/pod`, `~/.copilot/skills/pod` and `~/.claude/hooks/pod-bounds.py`, and adds two hook entries to `~/.claude/settings.json`, with a copy of that file kept beside it, as `settings.json.bak-<date>-pod`, the first time it is changed on a day. The second changes nothing, and ends `All good.` where everything is in place.
+The first makes three links to the skill, `~/.agents/skills/pod`, `~/.claude/skills/pod` and `~/.copilot/skills/pod`, copies the bounds program to `~/.claude/hooks/pod-bounds.py`, and adds two hook entries to `~/.claude/settings.json`, with a copy of that file kept beside it, as `settings.json.bak-<date>-pod`, the first time it is changed on a day. The second changes nothing, and ends `All good.` where everything is in place.
 
-`--config-dir <folder>` adds the hook entries to the settings of a second Claude Code settings folder as well.
+The program is copied and not linked, because Claude Code runs it before every shell call of every session: a link would run whatever this checkout holds at that moment, and a checkout without the file would block them all. So after a change to `hooks/pod-bounds.py`, run `./install.sh` again. `./install.sh --check` says `differs` where the installed copy is out of date, and `broken` where a link points at nothing.
+
+`--config-dir <folder>` adds the hook entries to the settings of a second Claude Code settings folder as well. The folder has to be there.
 
 ## Bounds
 

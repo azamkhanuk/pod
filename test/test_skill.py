@@ -1,9 +1,11 @@
+import json
+import os
 import re
 import shutil
 import subprocess
 import unittest
 
-from helpers import PROGRAM, PYTHON, REPO
+from helpers import PROGRAM, PYTHON, REPO, scratch
 
 SKILL = REPO / "skills" / "pod" / "SKILL.md"
 REFERENCES = SKILL.parent / "references"
@@ -51,6 +53,9 @@ class Head(unittest.TestCase):
     def test_the_head_keeps_a_model_from_starting_it(self):
         self.assertEqual(head()["disable-model-invocation"], "true")
 
+    def test_the_head_says_what_is_typed_after_the_name(self):
+        self.assertTrue(head()["argument-hint"].strip())
+
 
 class WhatTheTextsName(unittest.TestCase):
     def test_each_reference_file_the_skill_names_is_there(self):
@@ -85,6 +90,25 @@ class WhatTheTextsName(unittest.TestCase):
         for command in named:
             with self.subTest(command=command[0]):
                 self.assertRegex(listed, r"(?m)^\s+" + re.escape(command[0]) + r"\s")
+
+
+class WhatThePluginPrints(unittest.TestCase):
+    @unittest.skipUnless(shutil.which("context-central"), "the plugin's command is not on the path")
+    def test_a_folder_no_map_covers_gets_the_line_the_skill_looks_for_and_a_dry_run_that_makes_nothing(self):
+        folder = scratch(self)
+        where = subprocess.run(["context-central", "where"], capture_output=True, text=True, cwd=folder)
+        self.assertIn("no context map found", where.stdout + where.stderr)
+        self.assertIn("no context map found", SKILL.read_text())
+        dry = subprocess.run(["context-central", "init", "--plain", "--dry-run"], capture_output=True, text=True, cwd=folder)
+        self.assertEqual(dry.returncode, 0, dry.stderr)
+        self.assertIn("plain map", dry.stdout)
+        self.assertEqual(os.listdir(folder), [])
+
+    @unittest.skipUnless(shutil.which(ORCA), "Orca's program is not on this machine")
+    def test_orcas_status_names_the_state_of_its_runtime(self):
+        result = subprocess.run([ORCA, "status", "--json"], capture_output=True, text=True)
+        self.assertEqual(result.returncode, 0, result.stderr)
+        self.assertIn("state", json.loads(result.stdout)["result"]["runtime"])
 
 
 if __name__ == "__main__":

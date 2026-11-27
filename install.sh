@@ -7,7 +7,7 @@ usage() {
 }
 
 repo=$(cd "$(dirname "$0")" && pwd -P)
-python=/usr/bin/python3
+python=${POD_PYTHON:-/usr/bin/python3}
 program="$repo/hooks/pod-bounds.py"
 check=0
 failed=0
@@ -36,7 +36,12 @@ link() {
   place=$1
   target=$2
   if [ -L "$place" ] && [ "$(readlink "$place")" = "$target" ]; then
-    echo "ok $place"
+    if [ -e "$place" ]; then
+      echo "ok $place"
+    else
+      echo "broken $place"
+      failed=1
+    fi
   elif [ -e "$place" ] || [ -L "$place" ]; then
     echo "in the way $place"
     failed=1
@@ -50,10 +55,33 @@ link() {
   fi
 }
 
+copy() {
+  place=$1
+  source=$2
+  if [ -f "$place" ] && [ ! -L "$place" ] && cmp -s "$source" "$place"; then
+    echo "ok $place"
+  elif [ -d "$place" ] && [ ! -L "$place" ]; then
+    echo "in the way $place"
+    failed=1
+  elif [ "$check" -eq 1 ]; then
+    if [ -e "$place" ] || [ -L "$place" ]; then
+      echo "differs $place"
+    else
+      echo "missing $place"
+    fi
+    failed=1
+  else
+    mkdir -p "$(dirname "$place")"
+    rm -f "$place"
+    cp "$source" "$place"
+    echo "made $place"
+  fi
+}
+
 link "$HOME/.agents/skills/pod" "$repo/skills/pod"
 link "$HOME/.claude/skills/pod" "../../.agents/skills/pod"
 link "$HOME/.copilot/skills/pod" "../../.agents/skills/pod"
-link "$HOME/.claude/hooks/pod-bounds.py" "$program"
+copy "$HOME/.claude/hooks/pod-bounds.py" "$program"
 
 if [ "$check" -eq 1 ]; then
   action=check
@@ -66,7 +94,12 @@ IFS='
 '
 for folder in $folders; do
   IFS=$old_ifs
-  "$python" -I "$program" hook-entry "$action" --settings "$folder/settings.json" || failed=1
+  if [ "$folder" != "$HOME/.claude" ] && [ ! -d "$folder" ]; then
+    echo "no such folder $folder"
+    failed=1
+  else
+    "$python" -I "$program" hook-entry "$action" --settings "$folder/settings.json" || failed=1
+  fi
 done
 IFS=$old_ifs
 
