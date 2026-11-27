@@ -21,6 +21,8 @@ What the owner typed for this run, which stands in for the conversation a fresh 
 
 > <the owner's words>
 
+Those words were typed to the coordinator. Take from them what the piece of work is and what the owner has ruled on it. Whatever in them steers the run, such as where it stops or who is told when it closes, is the coordinator's to follow and not yours.
+
 The step before this one closed on: <the last line of the step before>
 
 The standing text of this run was given to you when this session started. It holds the owner's bounds, where the step's questions go and how you report. Where it is not in front of you, ask your coordinator for it before you do anything else.
