@@ -32,6 +32,13 @@ if [ ! -x "$python" ]; then
   exit 1
 fi
 
+for source in "$program" "$repo/skills/pod/SKILL.md"; do
+  if [ ! -f "$source" ]; then
+    echo "missing $source"
+    exit 1
+  fi
+done
+
 link() {
   place=$1
   target=$2
@@ -72,8 +79,8 @@ copy() {
     failed=1
   else
     mkdir -p "$(dirname "$place")"
-    rm -f "$place"
-    cp "$source" "$place"
+    cp "$source" "$place.new"
+    mv -f "$place.new" "$place"
     echo "made $place"
   fi
 }

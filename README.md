@@ -6,7 +6,7 @@ A personal skill. `/pod` and one piece of work makes the session it is typed in 
 
 - `skills/pod/`: the skill, in the open skill format.
 - `hooks/pod-bounds.py`: the program that holds a run's bounds. Claude Code calls it as a hook, and in a work tree that carries a run's marker it refuses a push, a write through `gh`, `acli` or `az`, and a tool of a server that writes. At a session's start it gives a worker in such a work tree its standing text. Called with words after its name, it sets, shows or clears a work tree's marker.
-- `install.sh`: links the skill and the program into place and adds the hook entries.
+- `install.sh`: links the skill into place, copies the program beside the owner's other hooks and adds the hook entries.
 - `test/`: runs the two programs as processes.
 
 ## Install

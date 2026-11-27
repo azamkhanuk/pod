@@ -16,24 +16,27 @@ HOOK_MATCHERS = {
 SCANNED_FIELDS = ("command", "code")
 NESTING_LIMIT = 4
 
-LITERAL_PUSH = re.compile(r"\bgit[ \t]+(?:push|send-pack)\b")
-ASSIGNMENT = re.compile(r"^[A-Za-z_][A-Za-z0-9_]*=")
+LITERAL_PUSH = re.compile(r"\bgit[ \t]+(?:push|send-pack)\b", re.IGNORECASE)
 SUBCOMMAND_WORD = re.compile(r"^[a-z][a-z0-9-]*$")
 NAME_WORDS = re.compile(r"[A-Z]+(?![a-z])|[A-Z]?[a-z]+|\d+")
 LIST_MARKS = str.maketrans({"[": " ", "]": " ", ",": " "})
 
-WATCHED_PROGRAMS = {"git", "gh", "acli", "az"}
-SHELL_KEYWORDS = {"then", "do", "else", "elif", "if", "while", "until", "!", "{", "}", "time"}
-WRAPPERS = {"sudo", "env", "command", "exec", "nohup", "nice", "xargs", "noglob", "builtin", "stdbuf", "timeout"}
 GIT_VALUE_OPTIONS = {"-C", "-c", "--git-dir", "--work-tree", "--namespace", "--exec-path", "--config-env"}
-
-HELP_WORDS = {"--version", "--help", "-h", "help", "version"}
-GH_GROUPS = {"pr", "issue", "repo", "run", "release", "workflow", "label"}
+PROGRAM_GROUPS = {
+    "gh": {
+        "alias", "api", "attestation", "auth", "browse", "cache", "codespace", "config", "copilot", "extension",
+        "gist", "gpg-key", "issue", "label", "org", "pr", "project", "release", "repo", "ruleset", "run",
+        "search", "secret", "ssh-key", "status", "variable", "workflow",
+    },
+    "acli": {"admin", "auth", "confluence", "jira", "rovodev"},
+    "az": {"artifacts", "boards", "devops", "pipelines", "repos"},
+}
 GH_READS = {"view", "list", "status", "diff", "checks"}
 GH_API_VALUE_FLAGS = {"-H", "--header", "-q", "--jq", "-t", "--template", "-p", "--preview", "--cache", "--hostname"}
 GH_API_PLAIN_FLAGS = {"-i", "--include", "--paginate", "--slurp", "--silent", "--verbose"}
 READ_VERBS = {"view", "show", "list", "search", "query"}
 WRITING_WORDS = {"create", "add", "edit", "update", "transition", "merge", "delete", "push"}
+LOCATORS = (["command", "-v"], ["which"], ["type", "-P"], ["type", "-p"])
 
 PUSH_REFUSED = (
     "a push does not leave this machine in a pod run, and a push named inside another command is refused too, "
@@ -44,7 +47,7 @@ ADVICE = (
     'The owner\'s words: "it strictly should not, include making any Jira comments or pushing the code. '
     'It should only make the local commits". '
     "Commit locally, as the git identity the repository resolves, and stop there. "
-    "Look for no other way to do this: tell your coordinator what was refused."
+    "Where this was a write or a push, look for no other way to do it: tell your coordinator what was refused."
 )
 
 
@@ -108,6 +111,15 @@ def substitution_bodies(text):
     return bodies
 
 
+def located_program(commands):
+    if len(commands) != 1:
+        return None
+    for locator in LOCATORS:
+        if commands[0][: len(locator)] == locator and len(commands[0]) == len(locator) + 1:
+            return commands[0][-1]
+    return None
+
+
 def commands_in(text):
     found, quoted = [], []
     stack = []
@@ -132,6 +144,14 @@ def commands_in(text):
         if words:
             found.append(words)
         words = []
+
+    def leave():
+        nonlocal words, word
+        close_command()
+        words, word, _, before = stack.pop()
+        named = located_program(found[before:])
+        if named and word and word[-1] == "$":
+            word[-1] = named
 
     while index < length:
         char = text[index]
@@ -163,23 +183,23 @@ def commands_in(text):
             if char == "$":
                 add("$")
                 index += 1
-            stack.append((words, word, ")"))
+            stack.append((words, word, ")", len(found)))
             words, word = [], None
             index += 1
         elif char == ")":
-            close_command()
             if stack and stack[-1][2] == ")":
-                words, word, _ = stack.pop()
+                leave()
+            else:
+                close_command()
             index += 1
         elif char == "`":
             if stack and stack[-1][2] == "`":
-                close_command()
-                words, word, _ = stack.pop()
+                leave()
             else:
-                stack.append((words, word, "`"))
+                stack.append((words, word, "`", len(found)))
                 words, word = [], None
             index += 1
-        elif char in " \t":
+        elif char in " \t<>" or (char == "\n" and stack):
             close_word()
             index += 1
         elif char in ";&|\n":
@@ -190,46 +210,25 @@ def commands_in(text):
             index += 1
     close_command()
     while stack:
-        words, word, _ = stack.pop()
+        words, word = stack.pop()[:2]
         close_command()
     return found, quoted
 
 
-def call_of(words):
-    index, wrapped = 0, False
-    while index < len(words):
-        word = words[index]
-        if ASSIGNMENT.match(word) or word in SHELL_KEYWORDS:
-            index += 1
-        elif os.path.basename(word) in WRAPPERS:
-            wrapped = True
-            index += 1
-        elif wrapped and word.startswith("-"):
-            index += 1
-        else:
-            break
-    if wrapped:
-        for later in range(index, len(words)):
-            if os.path.basename(words[later]) in WATCHED_PROGRAMS:
-                index = later
-                break
-    if index >= len(words):
-        return None, []
-    return os.path.basename(words[index]), words[index + 1 :]
-
-
 def git_pushes(arguments):
+    plain = []
     index = 0
-    while index < len(arguments):
+    while index < len(arguments) and len(plain) < 2:
         if arguments[index] in GIT_VALUE_OPTIONS:
             index += 2
         elif arguments[index].startswith("-"):
             index += 1
         else:
-            break
-    if arguments[index : index + 1] == ["stash"]:
-        return False
-    return any(argument in ("push", "send-pack") for argument in arguments)
+            plain.append(arguments[index].lower())
+            index += 1
+    if plain[:1] in (["push"], ["send-pack"]):
+        return True
+    return plain[:1] in (["subtree"], ["lfs"]) and plain[1:] == ["push"]
 
 
 def gh_api_reads(arguments):
@@ -258,36 +257,44 @@ def gh_api_reads(arguments):
 
 
 def known_read(program, arguments):
-    if not arguments or arguments[0] in HELP_WORDS:
-        return True
+    group = arguments[0]
     if program == "gh":
-        if arguments[0] == "api":
+        if group == "api":
             return gh_api_reads(arguments[1:])
-        if arguments[0] == "search":
+        if group in ("search", "status"):
             return True
-        if arguments[0] == "auth":
-            return arguments[1:2] == ["status"]
-        return arguments[0] in GH_GROUPS and arguments[1:2] != [] and arguments[1] in GH_READS
+        verb = arguments[1] if arguments[1:2] and SUBCOMMAND_WORD.match(arguments[1]) else None
+        return verb is None or verb in GH_READS
     words = []
     for argument in arguments:
         if not SUBCOMMAND_WORD.match(argument):
             break
         words.append(argument)
-    return bool(words) and words[-1] in READ_VERBS
+    return len(words) == 1 or words[-1] in READ_VERBS
 
 
-def refusal_of_commands(text, depth):
-    commands, quoted = commands_in(text.translate(LIST_MARKS))
-    for words in commands:
-        program, arguments = call_of(words)
+def refusal_of_words(words):
+    for index, word in enumerate(words):
+        program = os.path.basename(word).lower()
+        arguments = words[index + 1 :]
         if program == "git" and git_pushes(arguments):
             return PUSH_REFUSED
-        if program in ("gh", "acli", "az") and not known_read(program, arguments):
+        groups = PROGRAM_GROUPS.get(program)
+        if groups and arguments and arguments[0] in groups and not known_read(program, arguments):
             return (
                 "a call of `" + program + "` is let through only where it is a known read: "
                 "read a ticket or a pull request with `context-central fetch`, "
                 "and reword a command that only names the program"
             )
+    return None
+
+
+def refusal_of_commands(text, depth):
+    commands, quoted = commands_in(text.translate(LIST_MARKS))
+    for words in commands:
+        why = refusal_of_words(words)
+        if why:
+            return why
     if depth < NESTING_LIMIT:
         for body in quoted:
             nested = [body] if any(mark in body for mark in " \t\n;&|") else []
@@ -326,7 +333,7 @@ def deny(marker, why):
 def read_payload(raw):
     try:
         payload = json.loads(raw)
-    except ValueError:
+    except (ValueError, RecursionError):
         return None
     return payload if isinstance(payload, dict) else None
 
@@ -337,20 +344,25 @@ def refusal_of_call(payload):
     if tool.startswith("mcp__"):
         return "a tool of a server that writes is not used in a pod run" if tool_writes(tool) else None
     for field in SCANNED_FIELDS:
-        text = tool_input.get(field)
-        if isinstance(text, str):
-            why = refusal_of_text(text)
+        if field in dict(tool_input):
+            why = refusal_of_text(tool_input[field] + "")
             if why:
                 return why
     return None
 
 
+def marker_for_session(payload):
+    folders = [os.environ.get("CLAUDE_PROJECT_DIR"), os.getcwd()]
+    if payload and isinstance(payload.get("cwd"), str):
+        folders.append(payload["cwd"])
+    return marker_in_force(folders)
+
+
 def answer_hook(raw):
     payload = read_payload(raw)
     try:
-        working_folder = payload.get("cwd") if payload else os.getcwd()
-        marker = marker_in_force([os.environ.get("CLAUDE_PROJECT_DIR"), working_folder])
-    except (OSError, TypeError, ValueError):
+        marker = marker_for_session(payload)
+    except (OSError, ValueError):
         return 0
     if not marker:
         return 0
@@ -371,7 +383,7 @@ def answer_hook(raw):
     try:
         why = refusal_of_call(payload)
     except Exception:
-        why = "the guard failed on this call, so it fails closed"
+        why = "the guard could not read this call, so it fails closed"
     if why:
         deny(marker, why)
     return 0
@@ -563,7 +575,7 @@ def run_command(arguments):
 def main():
     if len(sys.argv) > 1:
         return run_command(sys.argv[1:])
-    return answer_hook(sys.stdin.read())
+    return answer_hook(sys.stdin.buffer.read().decode("utf-8", "replace"))
 
 
 sys.exit(main())

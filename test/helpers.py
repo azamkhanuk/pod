@@ -25,15 +25,17 @@ def environment(home, extra=None):
 
 
 def run_program(home, args=(), stdin="", cwd=None, extra=None):
-    return subprocess.run(
+    result = subprocess.run(
         [PYTHON, "-I", str(PROGRAM), *args],
-        input=stdin,
+        input=stdin if isinstance(stdin, bytes) else stdin.encode(),
         capture_output=True,
-        text=True,
         cwd=str(cwd or home),
         env=environment(home, extra),
         timeout=60,
     )
+    result.stdout = result.stdout.decode()
+    result.stderr = result.stderr.decode()
+    return result
 
 
 def run_install(home, args=(), extra=None):

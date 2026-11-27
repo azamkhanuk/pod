@@ -70,6 +70,30 @@ REFUSED_COMMANDS = [
     "(cd /tmp && gh pr merge 5)",
     'echo "run git push later"',
     "git pu\\\nsh origin main",
+    "eval gh pr create --fill",
+    "eval git -C . push",
+    "f() { gh pr create --fill; }; f",
+    "f() { git -C . push; }; f",
+    "function f { gh pr create; }; f",
+    "time -p gh pr create",
+    "find . -maxdepth 2 -name .git -execdir git -C . push \\;",
+    "caffeinate -i gh pr create --fill",
+    "ssh host git -C /r push",
+    "2>/dev/null gh pr create",
+    "coproc gh pr create",
+    "echo gh pr create | sh",
+    "$(command -v gh) pr create",
+    "$(command -v git) -C . push",
+    "git -C . push>/dev/null",
+    "git -C . push>out.log 2>&1",
+    "git -C . push< /dev/null",
+    "Git -C . push",
+    "GIT -C . push origin work",
+    "Gh pr create --fill",
+    "git -C . send-pack origin",
+    "sh -c 'gh pr create --fill'",
+    "FOO=1 gh pr create",
+    "python3 - <<'EOF'\nimport subprocess\nsubprocess.check_call(\n    [\"gh\",\n     \"pr\",\n     \"create\"])\nEOF",
 ]
 
 REFUSED_CODE = [
@@ -78,11 +102,16 @@ REFUSED_CODE = [
     "await $`git -C ${dir} push`",
     'execFileSync("gh", ["pr", "create", "--fill"])',
     "import subprocess; subprocess.run('git push', shell=True)",
+    'spawnSync("git", [\n  "push",\n  "origin",\n  branch,\n])',
+    'spawnSync(\n  "git",\n  ["push", "origin", branch],\n)',
+    'subprocess.run(["git", "-C", tree,\n  "push", "origin"])',
+    'execFileSync("gh", [\n  "pr",\n  "create",\n  "--fill",\n])',
 ]
 
 ALLOWED_CODE = [
     "const r = await $`gh pr view 5`; console.log(r.stdout)",
     'const out = await $`git status --short`; ({out, note: "nothing pushed"})',
+    'console.log("gh is optional")',
 ]
 
 ALLOWED_COMMANDS = [
@@ -132,6 +161,24 @@ ALLOWED_COMMANDS = [
     "gh api --method GET repos/o/r/pulls",
     "gh api -XGET repos/o/r/pulls",
     'gh api repos/o/r/pulls --jq "-1 * .[0].number"',
+    "timeout 60 rg -n gh lib",
+    "env LC_ALL=C grep -rn gh lib",
+    "command grep -rn az docs",
+    "xargs grep -l gh < files",
+    "sudo ls /opt/gh /opt/az",
+    "command -v gh acli az",
+    'git commit -m "fix: a thing" -m "gh is optional now"',
+    'rg -n "gh pr" skills',
+    "rg -n 'acli jira' skills",
+    "git grep -n push",
+    'git grep -n "push" -- lib',
+    "git log --grep push --oneline",
+    "git log -S push",
+    "git checkout push",
+    "git add push",
+    "git help push",
+    "gh pr",
+    "az boards",
 ]
 
 REFUSED_TOOLS = [
@@ -224,6 +271,38 @@ class BoundedSession(unittest.TestCase):
         home, _, side = bounded_tree(self)
         result = run_program(home, stdin=shell_call(side, "git " + "-C -C " * 60 + "status"))
         self.assertEqual(result.stdout, "")
+
+    def test_a_command_that_is_no_text_is_refused_in_a_bounded_tree(self):
+        home, _, side = bounded_tree(self)
+        for command in (["git", "status"], 7, None):
+            with self.subTest(command=command):
+                result = run_program(home, stdin=tool_call(side, "Bash", {"command": command}))
+                self.assertEqual(result.returncode, 0)
+                self.assertEqual(decision(result), "deny")
+
+    def test_a_call_that_names_no_folder_is_judged_by_the_folder_the_hook_runs_in(self):
+        home, _, side = bounded_tree(self)
+        for folder in (None, "", ["x"]):
+            with self.subTest(folder=folder):
+                call = {"hook_event_name": "PreToolUse", "tool_name": "Bash", "tool_input": {"command": "git push"}}
+                if folder is not None:
+                    call["cwd"] = folder
+                result = run_program(home, stdin=json.dumps(call), cwd=side)
+                self.assertEqual(decision(result), "deny")
+
+    def test_input_too_deep_to_read_is_refused_in_a_bounded_tree(self):
+        home, _, side = bounded_tree(self)
+        deep = "[" * 100000 + "]" * 100000
+        call = '{"hook_event_name":"PreToolUse","tool_name":"mcp__github__create_issue","tool_input":' + deep + "}"
+        result = run_program(home, stdin=call, cwd=side)
+        self.assertEqual(result.returncode, 0, result.stderr[-300:])
+        self.assertEqual(decision(result), "deny")
+
+    def test_input_that_is_not_text_is_refused_in_a_bounded_tree(self):
+        home, _, side = bounded_tree(self)
+        result = run_program(home, stdin=b'{"tool_name": "Bash\xff"', cwd=side, extra={"LANG": "en_GB.UTF-8"})
+        self.assertEqual(result.returncode, 0, result.stderr[-300:])
+        self.assertEqual(decision(result), "deny")
 
     def test_a_call_whose_input_is_no_object_is_refused_in_a_bounded_tree(self):
         home, _, side = bounded_tree(self)

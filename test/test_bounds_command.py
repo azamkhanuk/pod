@@ -1,5 +1,6 @@
 import json
 import os
+import threading
 import unittest
 from datetime import date
 
@@ -198,6 +199,20 @@ class HookEntries(unittest.TestCase):
         result = run_program(home, ["hook-entry", "add", "--settings", "settings.json"], cwd=home)
         self.assertEqual(result.returncode, 0, result.stderr)
         self.assertEqual(len(entries(home / "settings.json", "SessionStart")), 1)
+
+    def test_add_leaves_a_file_that_another_program_changed_while_it_was_being_read(self):
+        home = scratch(self)
+        settings = settings_file(home)
+        settings.parent.mkdir(parents=True)
+        settings.write_text(json.dumps({"filler": ["x" * 40] * 400000}))
+        theirs = '{"model": "written meanwhile"}\n'
+        writer = threading.Timer(0.15, lambda: settings.write_text(theirs))
+        writer.start()
+        result = run_program(home, ["hook-entry", "add", "--settings", str(settings)])
+        writer.join()
+        self.assertEqual(result.returncode, 1, result.stdout)
+        self.assertIn("changed while it was being read", result.stderr)
+        self.assertEqual(settings.read_text(), theirs)
 
     def test_a_second_add_changes_nothing(self):
         home = scratch(self)

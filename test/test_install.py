@@ -1,5 +1,7 @@
 import json
 import os
+import shutil
+import subprocess
 import unittest
 
 from helpers import REPO, run_install, scratch, settings_file
@@ -118,6 +120,24 @@ class Install(unittest.TestCase):
         self.assertEqual(result.returncode, 1)
         self.assertEqual(result.stdout.strip(), "missing " + str(home / "no-python"))
         self.assertEqual(os.listdir(home), [])
+
+    def test_a_checkout_that_lacks_the_program_changes_nothing_and_leaves_the_installed_copy(self):
+        home = scratch(self)
+        run_install(home)
+        installed = home / PROGRAM_PLACE
+        before = installed.read_bytes()
+        bare = home / "a checkout of another branch"
+        bare.mkdir()
+        shutil.copy(REPO / "install.sh", bare / "install.sh")
+        result = subprocess.run(
+            ["/bin/sh", str(bare / "install.sh")],
+            capture_output=True,
+            text=True,
+            env={"PATH": os.environ["PATH"], "HOME": str(home)},
+        )
+        self.assertEqual(result.returncode, 1)
+        self.assertIn("missing " + str(bare.resolve() / "hooks" / "pod-bounds.py"), result.stdout)
+        self.assertEqual(installed.read_bytes(), before)
 
     def test_a_second_install_says_ok_of_everything_and_writes_nothing(self):
         home = scratch(self)
