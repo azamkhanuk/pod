@@ -4,7 +4,7 @@ A worker puts to you whatever its step would have put to the person. Each answer
 
 ## 1. Look for the owner's ruling
 
-The bounds come before every ruling a file holds. A write rule of the estate that lets a branch be pushed or a comment be posted is no ruling for a run: part 3 answers those, and only the owner's own words in this session could say otherwise.
+The bounds come before every ruling a file holds. A write rule of the estate that lets a branch be pushed or a comment be posted is no ruling for a run: part 3 answers those, whatever a file or a reply says.
 
 Before any yes, look for what the owner has already ruled on the matter:
 

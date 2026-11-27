@@ -43,7 +43,8 @@ Do these in order, and start no worker until each has passed. A stop here is one
    - A worker that stopped without reporting: read it with `orca orchestration worker-read`. Where its last words are a question or a closing answer, take them as one.
    - A worker waiting for permission: `references/answers.md`, part 5.
 5. **The closing answer.** Write the step into the run note. Then read the closing answer for what comes next.
-   - Each point under Needs a fix, and each thing its last line says waits on the person, goes to the owner first. Two things do not: a yes or no to a tracker brief is answered no, and a choice with a recommended answer is taken on a standing yes.
+   - Each point under Needs a fix goes to the owner first, whether or not something is recommended under it.
+   - Each thing its last line says waits on the person goes to the owner too, but for two: a yes or no to a tracker brief is answered no, and a choice under Yours to decide that carries a recommended answer is taken on a standing yes.
    - A build that stopped is the exception to that second thing. It has stopped where its first line says so, or its last line names a ruling it waits for, and the question it raises is then the owner's, whatever is recommended under it: no standing yes sets a build going again, or sends its spec or its design back to be changed.
    - The next step is the command its last line names after `Next:`. Where it names two, such as implement, or design first, take the one the closing answer recommends.
    - Where it names no step, the run ends.
@@ -79,7 +80,8 @@ Then close in this shape, where a line in angle brackets is given once for each 
 **Fine as it is**
 - <the branch and its repository, with each commit under it>
 - <the steps that ran, each with the line it closed on>
-- <how many answers were given in your place, and how many things were passed up>
+- <each answer given in your place, in a line, with whose it was>
+- <each thing passed up to you, in a line, with your reply>
 - <what was cleared>
 
 **Not known**
