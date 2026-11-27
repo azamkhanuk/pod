@@ -1,0 +1,103 @@
+import json
+import os
+import subprocess
+import tempfile
+from pathlib import Path
+
+REPO = Path(__file__).resolve().parent.parent
+PROGRAM = REPO / "hooks" / "pod-bounds.py"
+INSTALL = REPO / "install.sh"
+PYTHON = "/usr/bin/python3"
+HOOK_COMMAND = '/usr/bin/python3 -I "$HOME/.claude/hooks/pod-bounds.py"'
+STANDING_TEXT = "The bounds of this run.\nMake local commits only.\n"
+
+
+def scratch(test):
+    folder = tempfile.TemporaryDirectory()
+    test.addCleanup(folder.cleanup)
+    return Path(folder.name).resolve()
+
+
+def environment(home, extra=None):
+    env = {"PATH": os.environ["PATH"], "HOME": str(home)}
+    env.update(extra or {})
+    return env
+
+
+def run_program(home, args=(), stdin="", cwd=None, extra=None):
+    return subprocess.run(
+        [PYTHON, "-I", str(PROGRAM), *args],
+        input=stdin,
+        capture_output=True,
+        text=True,
+        cwd=str(cwd or home),
+        env=environment(home, extra),
+    )
+
+
+def run_install(home, args=()):
+    return subprocess.run(
+        ["/bin/sh", str(INSTALL), *args],
+        capture_output=True,
+        text=True,
+        cwd=str(home),
+        env=environment(home),
+    )
+
+
+def make_work_tree(root):
+    main = root / "main"
+    side = root / "side"
+    subprocess.run(["git", "init", "-q", str(main)], check=True, env=environment(root))
+    subprocess.run(
+        ["git", "-C", str(main), "worktree", "add", "-q", "--orphan", "-b", "side", str(side)],
+        check=True,
+        env=environment(root),
+    )
+    return main, side
+
+
+def settings_file(home):
+    return home / ".claude" / "settings.json"
+
+
+def add_hook_entries(home):
+    settings_file(home).parent.mkdir(parents=True, exist_ok=True)
+    result = run_program(home, ["hook-entry", "add", "--settings", str(settings_file(home))])
+    assert result.returncode == 0, result.stderr
+
+
+def bounded_tree(test):
+    home = scratch(test)
+    main, side = make_work_tree(home)
+    add_hook_entries(home)
+    text = home / "standing.md"
+    text.write_text(STANDING_TEXT)
+    result = run_program(home, ["set", "--worktree", str(side), "--text-file", str(text)])
+    assert result.returncode == 0, result.stderr
+    return home, main, side
+
+
+def tool_call(folder, tool, tool_input):
+    return json.dumps(
+        {
+            "hook_event_name": "PreToolUse",
+            "tool_name": tool,
+            "tool_input": tool_input,
+            "cwd": str(folder),
+        }
+    )
+
+
+def shell_call(folder, command):
+    return tool_call(folder, "Bash", {"command": command})
+
+
+def session_start(folder):
+    return json.dumps({"hook_event_name": "SessionStart", "source": "startup", "cwd": str(folder)})
+
+
+def decision(result):
+    if not result.stdout.strip():
+        return None
+    return json.loads(result.stdout)["hookSpecificOutput"].get("permissionDecision")
