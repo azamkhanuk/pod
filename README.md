@@ -16,7 +16,7 @@ A personal skill. `/pod` and one piece of work makes the session it is typed in 
 ./install.sh --check
 ```
 
-The first makes four links, `~/.agents/skills/pod`, `~/.claude/skills/pod`, `~/.copilot/skills/pod` and `~/.claude/hooks/pod-bounds.py`, and adds two hook entries to `~/.claude/settings.json`, with a copy of that file kept beside it the first time it is changed. The second changes nothing, and ends `All good.` where everything is in place.
+The first makes four links, `~/.agents/skills/pod`, `~/.claude/skills/pod`, `~/.copilot/skills/pod` and `~/.claude/hooks/pod-bounds.py`, and adds two hook entries to `~/.claude/settings.json`, with a copy of that file kept beside it, as `settings.json.bak-<date>-pod`, the first time it is changed on a day. The second changes nothing, and ends `All good.` where everything is in place.
 
 `--config-dir <folder>` adds the hook entries to the settings of a second Claude Code settings folder as well.
 

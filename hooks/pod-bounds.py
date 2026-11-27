@@ -280,7 +280,7 @@ def add_entries(path):
                 kept.append(entry)
         kept.append({"matcher": matcher, "hooks": [{"type": "command", "command": HOOK_COMMAND}]})
         hooks[event] = kept
-    copy = path + ".bak-" + date.today().isoformat()
+    copy = path + ".bak-" + date.today().isoformat() + "-pod"
     if os.path.exists(path) and not os.path.exists(copy):
         shutil.copy2(path, copy)
     write_settings(path, data)

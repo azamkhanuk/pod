@@ -1,6 +1,7 @@
 import json
 import os
 import unittest
+from datetime import date
 
 from helpers import (
     HOOK_COMMAND,
@@ -143,6 +144,18 @@ class HookEntries(unittest.TestCase):
         copies = [name for name in os.listdir(settings.parent) if name.startswith("settings.json.bak-")]
         self.assertEqual(len(copies), 1)
         self.assertEqual((settings.parent / copies[0]).read_bytes(), old_bytes)
+
+    def test_add_keeps_its_own_copy_beside_a_copy_someone_else_made_that_day(self):
+        home = scratch(self)
+        settings = settings_file(home)
+        settings.parent.mkdir(parents=True)
+        settings.write_text('{"model": "sonnet"}\n')
+        theirs = settings.parent / ("settings.json.bak-" + date.today().isoformat())
+        theirs.write_text("an older copy\n")
+        add_hook_entries(home)
+        self.assertEqual(theirs.read_text(), "an older copy\n")
+        ours = settings.parent / (theirs.name + "-pod")
+        self.assertEqual(ours.read_text(), '{"model": "sonnet"}\n')
 
     def test_a_second_add_changes_nothing(self):
         home = scratch(self)
