@@ -31,6 +31,13 @@ class Install(unittest.TestCase):
         self.assertTrue(holds_entries(settings_file(home)))
         self.assertEqual(result.stdout.splitlines()[-1], "All good.")
 
+    def test_each_place_a_host_looks_in_reaches_the_skills_own_file(self):
+        home = scratch(self)
+        run_install(home)
+        for place in (".agents/skills/pod", ".claude/skills/pod", ".copilot/skills/pod"):
+            with self.subTest(place=place):
+                self.assertTrue((home / place / "SKILL.md").samefile(REPO / "skills/pod/SKILL.md"))
+
     def test_the_check_passes_after_an_install_and_changes_nothing(self):
         home = scratch(self)
         run_install(home)

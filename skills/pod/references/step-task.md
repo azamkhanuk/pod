@@ -17,4 +17,10 @@ Treat this task exactly as the owner typing `/context-central:<step> <arguments>
 - Where it shows `${CLAUDE_PLUGIN_ROOT}`, read `<plugin folder>`.
 - Read each reference file it names from that folder.
 
+What the owner typed for this run, which stands in for the conversation a fresh session does not have:
+
+> <the owner's words>
+
+The step before this one closed on: <the last line of the step before>
+
 The standing text of this run was given to you when this session started. It holds the owner's bounds, where the step's questions go and how you report. Where it is not in front of you, ask your coordinator for it before you do anything else.
