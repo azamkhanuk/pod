@@ -24,14 +24,14 @@ def environment(home, extra=None):
     return env
 
 
-def run_program(home, args=(), stdin="", cwd=None, extra=None):
+def run_program(home, args=(), stdin="", cwd=None, extra=None, timeout=60):
     result = subprocess.run(
         [PYTHON, "-I", str(PROGRAM), *args],
         input=stdin if isinstance(stdin, bytes) else stdin.encode(),
         capture_output=True,
         cwd=str(cwd or home),
         env=environment(home, extra),
-        timeout=60,
+        timeout=timeout,
     )
     result.stdout = result.stdout.decode()
     result.stderr = result.stderr.decode()

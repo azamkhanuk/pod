@@ -15,6 +15,9 @@ HOOK_MATCHERS = {
 }
 SCANNED_FIELDS = ("command", "code")
 NESTING_LIMIT = 4
+OPEN_SUBSTITUTIONS_FOLLOWED = 4
+OPTIONS_PASSED_OVER = 16
+SUBCOMMANDS_READ = 12
 
 LITERAL_PUSH = re.compile(r"\bgit[ \t]+(?:push|send-pack)\b", re.IGNORECASE)
 SUBCOMMAND_WORD = re.compile(r"^[a-z][a-z0-9-]*$")
@@ -111,12 +114,50 @@ def substitution_bodies(text):
     return bodies
 
 
-def located_program(commands):
-    if len(commands) != 1:
-        return None
+def located_program(command):
     for locator in LOCATORS:
-        if commands[0][: len(locator)] == locator and len(commands[0]) == len(locator) + 1:
-            return commands[0][-1]
+        if command[: len(locator)] == locator and len(command) == len(locator) + 1:
+            return command[-1]
+    return None
+
+
+def quote_end(text, index):
+    while index < len(text) and text[index] != '"':
+        if text[index] == "\\":
+            index += 2
+        elif text[index] == "`" or text.startswith("$(", index):
+            index = substitution_end(text, index)
+            if index is None:
+                return None
+        else:
+            index += 1
+    return index + 1 if index < len(text) else None
+
+
+def substitution_end(text, index):
+    if text[index] == "`":
+        index += 1
+        while index < len(text) and text[index] != "`":
+            index += 2 if text[index] == "\\" else 1
+        return index + 1 if index < len(text) else None
+    depth, index = 1, index + 2
+    while index < len(text):
+        char = text[index]
+        if char == "\\":
+            index += 2
+        elif char == "'":
+            index = text.find("'", index + 1) + 1
+            if not index:
+                return None
+        elif char == '"':
+            index = quote_end(text, index + 1)
+            if index is None:
+                return None
+        else:
+            depth += {"(": 1, ")": -1}.get(char, 0)
+            index += 1
+            if not depth:
+                return index
     return None
 
 
@@ -125,6 +166,7 @@ def commands_in(text):
     stack = []
     words, word = [], None
     index, length = 0, len(text)
+    left_open = 0
 
     def add(piece):
         nonlocal word
@@ -149,7 +191,7 @@ def commands_in(text):
         nonlocal words, word
         close_command()
         words, word, _, before = stack.pop()
-        named = located_program(found[before:])
+        named = located_program(found[before]) if len(found) == before + 1 else None
         if named and word and word[-1] == "$":
             word[-1] = named
 
@@ -172,9 +214,14 @@ def commands_in(text):
                 if text[end] == "\\" and end + 1 < length:
                     inner.append(text[end + 1])
                     end += 2
-                else:
-                    inner.append(text[end])
-                    end += 1
+                    continue
+                close = None
+                if left_open < OPEN_SUBSTITUTIONS_FOLLOWED and (text[end] == "`" or text.startswith("$(", end)):
+                    close = substitution_end(text, end)
+                    left_open += close is None
+                close = close or end + 1
+                inner.append(text[end:close])
+                end = close
             body = "".join(inner)
             add(body)
             quoted.append(body)
@@ -215,72 +262,107 @@ def commands_in(text):
     return found, quoted
 
 
-def git_pushes(arguments):
+def git_pushes(words, index):
     plain = []
-    index = 0
-    while index < len(arguments) and len(plain) < 2:
-        if arguments[index] in GIT_VALUE_OPTIONS:
+    while index < len(words) and len(plain) < 2:
+        if words[index] in GIT_VALUE_OPTIONS:
             index += 2
-        elif arguments[index].startswith("-"):
+        elif words[index].startswith("-"):
             index += 1
         else:
-            plain.append(arguments[index].lower())
+            plain.append(words[index].lower())
             index += 1
     if plain[:1] in (["push"], ["send-pack"]):
         return True
     return plain[:1] in (["subtree"], ["lfs"]) and plain[1:] == ["push"]
 
 
-def gh_api_reads(arguments):
-    index = 0
-    while index < len(arguments):
-        word = arguments[index]
+def gh_api_reads(words, index, verdicts):
+    passed, reads = [], True
+    while index < len(words) and reads:
+        if index in verdicts:
+            reads = verdicts[index]
+            break
+        passed.append(index)
+        word = words[index]
         name, _, value = word.partition("=")
         if word in ("-X", "--method"):
-            if arguments[index + 1 : index + 2] not in (["GET"], ["get"]):
-                return False
+            reads = words[index + 1 : index + 2] in (["GET"], ["get"])
             index += 2
-            continue
-        if name == "--method":
-            if value.upper() != "GET":
-                return False
+        elif name == "--method":
+            reads = value.upper() == "GET"
+            index += 1
         elif word.startswith("-X"):
-            if word[2:].upper() != "GET":
-                return False
+            reads = word[2:].upper() == "GET"
+            index += 1
         elif word in GH_API_VALUE_FLAGS:
             index += 2
-            continue
-        elif name not in GH_API_VALUE_FLAGS and word not in GH_API_PLAIN_FLAGS and word.startswith("-"):
+        else:
+            reads = name in GH_API_VALUE_FLAGS or word in GH_API_PLAIN_FLAGS or not word.startswith("-")
+            index += 1
+    for position in passed:
+        verdicts[position] = reads
+    return reads
+
+
+def subcommands(words, index, most):
+    chain, options = [words[index]], 0
+    index += 1
+    while index < len(words) and len(chain) < most:
+        word = words[index]
+        if word.startswith("-"):
+            if not options and chain[-1] in READ_VERBS:
+                break
+            options += 1
+            if options > OPTIONS_PASSED_OVER:
+                return [], options
+            index += 1
+            if index < len(words) and not words[index].startswith("-") and not SUBCOMMAND_WORD.match(words[index]):
+                index += 1
+        elif SUBCOMMAND_WORD.match(word):
+            chain.append(word)
+            index += 1
+        else:
+            break
+    return chain, options
+
+
+def known_read(program, words, index, verdicts):
+    if program == "gh":
+        if words[index] == "api":
+            return gh_api_reads(words, index + 1, verdicts)
+        if words[index] in ("search", "status"):
+            return True
+        chain, options = subcommands(words, index, 2)
+        return chain[1] in GH_READS if len(chain) == 2 else bool(chain) and not options
+    chain, options = subcommands(words, index, SUBCOMMANDS_READ)
+    if len(chain) == 1:
+        return not options
+    return 1 < len(chain) < SUBCOMMANDS_READ and chain[-1] in READ_VERBS
+
+
+def passes(program, groups, words, index, verdicts):
+    options = 0
+    while index < len(words) and words[index].startswith("-"):
+        options += 1
+        if options > OPTIONS_PASSED_OVER:
             return False
         index += 1
-    return True
-
-
-def known_read(program, arguments):
-    group = arguments[0]
-    if program == "gh":
-        if group == "api":
-            return gh_api_reads(arguments[1:])
-        if group in ("search", "status"):
-            return True
-        verb = arguments[1] if arguments[1:2] and SUBCOMMAND_WORD.match(arguments[1]) else None
-        return verb is None or verb in GH_READS
-    words = []
-    for argument in arguments:
-        if not SUBCOMMAND_WORD.match(argument):
-            break
-        words.append(argument)
-    return len(words) == 1 or words[-1] in READ_VERBS
+        if index < len(words) and not words[index].startswith("-") and words[index] not in groups:
+            index += 1
+    if index == len(words) or words[index] not in groups:
+        return True
+    return known_read(program, words, index, verdicts)
 
 
 def refusal_of_words(words):
+    verdicts = {}
     for index, word in enumerate(words):
         program = os.path.basename(word).lower()
-        arguments = words[index + 1 :]
-        if program == "git" and git_pushes(arguments):
+        if program == "git" and git_pushes(words, index + 1):
             return PUSH_REFUSED
         groups = PROGRAM_GROUPS.get(program)
-        if groups and arguments and arguments[0] in groups and not known_read(program, arguments):
+        if groups and not passes(program, groups, words, index + 1, verdicts):
             return (
                 "a call of `" + program + "` is let through only where it is a known read: "
                 "read a ticket or a pull request with `context-central fetch`, "

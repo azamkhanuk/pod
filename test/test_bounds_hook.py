@@ -94,6 +94,21 @@ REFUSED_COMMANDS = [
     "sh -c 'gh pr create --fill'",
     "FOO=1 gh pr create",
     "python3 - <<'EOF'\nimport subprocess\nsubprocess.check_call(\n    [\"gh\",\n     \"pr\",\n     \"create\"])\nEOF",
+    "gh pr -R o/r create --fill",
+    "gh -R o/r pr create --fill",
+    "gh --repo o/r issue comment 3 --body x",
+    "gh -R o/r api -X POST repos/o/r/issues",
+    "gh pr -R o/r",
+    "acli jira --site x workitem create",
+    "acli jira workitem --verbose create",
+    "az repos --debug pr create",
+    "az --debug repos pr create",
+    "gh " + "-R o/r " * 40 + "pr create --fill",
+    'out="$(git -C "$tree" push origin work 2>&1)"',
+    'echo "$(gh api "repos/o/r/issues/5/comments" -f body=done)"',
+    'echo "$(echo "$(git -C "$tree" push)")"',
+    'out="`git -C "$tree" push origin work`"',
+    'echo "a $(echo ")") b" && git -C . push',
 ]
 
 REFUSED_CODE = [
@@ -112,6 +127,7 @@ ALLOWED_CODE = [
     "const r = await $`gh pr view 5`; console.log(r.stdout)",
     'const out = await $`git status --short`; ({out, note: "nothing pushed"})',
     'console.log("gh is optional")',
+    'console.log("$(" + name + ")")',
 ]
 
 ALLOWED_COMMANDS = [
@@ -179,6 +195,15 @@ ALLOWED_COMMANDS = [
     "git help push",
     "gh pr",
     "az boards",
+    "gh pr -R o/r view 5",
+    "gh -R o/r pr list",
+    "gh --repo o/r issue view 3 --comments",
+    "az repos --debug pr list",
+    "acli jira --site x workitem view K-1",
+    "rg -n gh -e pattern lib",
+    'echo "$(git -C "$tree" status --short)"',
+    'title="$(gh pr view "$number" --json title)"',
+    'echo "an open $( in a sentence" && git -C . status',
 ]
 
 REFUSED_TOOLS = [
@@ -333,6 +358,21 @@ class BoundedSession(unittest.TestCase):
         self.assertEqual(quiet.stdout, "")
         loud = run_program(home, stdin=shell_call(side, long_text + " && git push"))
         self.assertEqual(decision(loud), "deny")
+
+    def test_a_megabyte_of_short_words_or_of_substitutions_is_read_to_its_end_in_seconds(self):
+        home, _, side = bounded_tree(self)
+        long_texts = {
+            "words": "echo " + "a " * 500_000,
+            "programs": "echo " + "gh -a " * 170_000,
+            "calls of one group": "echo " + "gh api x " * 110_000,
+            "chains of subcommands": "echo " + "az repos list " * 70_000,
+            "substitutions": "$(a " * 200_000 + ")" * 200_000,
+            "open quotes": 'echo "' + "$( " * 300_000 + '"',
+        }
+        for name, long_text in long_texts.items():
+            with self.subTest(name=name):
+                loud = run_program(home, stdin=shell_call(side, long_text + "\ngit -C . push"), timeout=20)
+                self.assertEqual(decision(loud), "deny")
 
     def test_input_that_cannot_be_read_is_refused_where_the_process_sits_in_a_bounded_tree(self):
         home, _, side = bounded_tree(self)
