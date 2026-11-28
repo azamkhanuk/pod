@@ -45,15 +45,17 @@ SUBCOMMANDS_READ = 12
 
 LITERAL_PUSH = re.compile(r"\bgit[ \t]+(?:push|send-pack)\b", re.IGNORECASE)
 SUBCOMMAND_WORD = re.compile(r"^[a-z][a-z0-9-]*$")
+ASSIGNMENT = re.compile(r"^[A-Za-z_][A-Za-z0-9_]*\+?=")
 NAME_WORDS = re.compile(r"[A-Z]+(?![a-z])|[A-Z]?[a-z]+|\d+")
 LIST_MARKS = str.maketrans({"[": " ", "]": " ", ",": " "})
 
 GIT_VALUE_OPTIONS = {"-C", "-c", "--git-dir", "--work-tree", "--namespace", "--exec-path", "--config-env"}
 PROGRAM_GROUPS = {
     "gh": {
-        "alias", "api", "attestation", "auth", "browse", "cache", "codespace", "config", "copilot", "extension",
-        "gist", "gpg-key", "issue", "label", "org", "pr", "project", "release", "repo", "ruleset", "run",
-        "search", "secret", "ssh-key", "status", "variable", "workflow",
+        "agent-task", "alias", "api", "attestation", "auth", "browse", "cache", "codespace", "completion", "config",
+        "copilot", "discussion", "extension", "gist", "gpg-key", "issue", "label", "licenses", "org", "pr", "preview",
+        "project", "release", "repo", "ruleset", "run", "search", "secret", "skill", "ssh-key", "status", "variable",
+        "workflow",
     },
     "acli": {"admin", "auth", "confluence", "jira", "rovodev"},
     "az": {"artifacts", "boards", "devops", "pipelines", "repos"},
@@ -393,7 +395,7 @@ def known_read(program, words, index, verdicts):
     return 1 < len(chain) < SUBCOMMANDS_READ and chain[-1] in READ_VERBS
 
 
-def passes(program, groups, words, index, verdicts):
+def passes(program, groups, words, index, verdicts, at_head):
     options = 0
     while index < len(words) and words[index].startswith("-"):
         options += 1
@@ -402,19 +404,24 @@ def passes(program, groups, words, index, verdicts):
         index += 1
         if index < len(words) and not words[index].startswith("-") and words[index] not in groups:
             index += 1
-    if index == len(words) or words[index] not in groups:
+    if index == len(words):
         return True
+    if words[index] not in groups:
+        return not at_head or words[index + 1 : index + 2] in ([verb] for verb in (GH_READS if program == "gh" else READ_VERBS))
     return known_read(program, words, index, verdicts)
 
 
-def refusal_of_words(words):
+def refusal_of_words(words, heads_count):
     verdicts = {}
+    head = 0
+    while heads_count and head < len(words) and ASSIGNMENT.match(words[head]):
+        head += 1
     for index, word in enumerate(words):
         program = os.path.basename(word).lower()
         if program == "git" and git_pushes(words, index + 1):
             return PUSH_REFUSED
         groups = PROGRAM_GROUPS.get(program)
-        if groups and not passes(program, groups, words, index + 1, verdicts):
+        if groups and not passes(program, groups, words, index + 1, verdicts, heads_count and index == head):
             return (
                 "a call of `" + program + "` is let through only where it is a known read: "
                 "read a ticket or a pull request with `context-central fetch`, "
@@ -423,17 +430,17 @@ def refusal_of_words(words):
     return None
 
 
-def refusal_of_commands(text, depth):
+def refusal_of_commands(text, depth, heads_count):
     commands, quoted = commands_in(text.translate(LIST_MARKS))
     for words in commands:
-        why = refusal_of_words(words)
+        why = refusal_of_words(words, heads_count)
         if why:
             return why
     if depth < NESTING_LIMIT:
         for body in quoted:
-            nested = [body] if any(mark in body for mark in " \t\n;&|") else []
-            for inner in nested + substitution_bodies(body):
-                why = refusal_of_commands(inner, depth + 1)
+            read_again = [(body, False)] if any(mark in body for mark in " \t\n;&|") else []
+            for inner, as_a_command in read_again + [(inside, True) for inside in substitution_bodies(body)]:
+                why = refusal_of_commands(inner, depth + 1, as_a_command)
                 if why:
                     return why
     return None
@@ -442,7 +449,7 @@ def refusal_of_commands(text, depth):
 def refusal_of_text(text):
     if LITERAL_PUSH.search(text):
         return PUSH_REFUSED
-    return refusal_of_commands(text, 0)
+    return refusal_of_commands(text, 0, True)
 
 
 def tool_writes(tool):

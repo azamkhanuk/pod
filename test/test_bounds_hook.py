@@ -1,10 +1,13 @@
 import json
+import shutil
+import subprocess
 import unittest
 
 from helpers import (
     STANDING_TEXT,
     bounded_tree,
     decision,
+    environment,
     make_work_tree,
     run_program,
     run_program_in_a_removed_folder,
@@ -13,6 +16,9 @@ from helpers import (
     shell_call,
     tool_call,
 )
+
+GH = shutil.which("gh")
+ALWAYS_A_READ = ("search", "status")
 
 REFUSED_COMMANDS = [
     "git push",
@@ -124,6 +130,27 @@ REFUSED_COMMANDS = [
     '"$(command -v git)" -C . push',
     "`command -v git` -C . push origin work",
     '"$(command -v acli)" jira workitem create',
+    "gh my-extension create x",
+    "FOO=1 BAR=2 gh my-extension create x",
+    "(gh my-extension create x)",
+    "$(gh my-extension create x)",
+    'echo "$(gh my-extension create x)"',
+    "npm test && gh my-extension create x",
+    "gh my-extension",
+    "gh my-extension --flag list",
+    "gh -R o/r my-extension create x",
+    "gh help pr",
+    "gh version",
+    "/opt/homebrew/bin/gh my-extension create x",
+    "az group delete --name x",
+    "az login",
+    "acli feedback create",
+    "sudo gh discussion create",
+    "sudo gh skill install o/r",
+    "sudo gh agent-task create x",
+    "sudo gh completion -s zsh",
+    "sudo gh licenses add x",
+    "sudo gh preview run x",
 ]
 
 REFUSED_CODE = [
@@ -224,6 +251,21 @@ ALLOWED_COMMANDS = [
     'echo "$(command -v gh acli az)"',
     '"$(command -v git)" -C . status',
     'ls "$(command -v gh)"',
+    "gh",
+    "gh --help",
+    "gh my-extension list",
+    "gh -R o/r my-extension view 5",
+    "FOO=1 gh my-extension list --json name",
+    "az --version",
+    "az account show",
+    "acli feedback list",
+    "gh discussion list",
+    "sudo gh skill view x",
+    "sudo gh my-extension create x",
+    'eval "gh my-extension create x"',
+    "if true; then gh my-extension create x; fi",
+    "echo gh my-extension create x",
+    'git commit -m "gh my-extension create is how a thing is made"',
 ]
 
 REFUSED_TOOLS = [
@@ -262,6 +304,32 @@ ALLOWED_TOOLS = [
     "mcp__docs__read_writeup",
     "mcp__forum__get_replies",
 ]
+
+
+def commands_gh_lists(home):
+    listed = subprocess.run([GH, "help"], capture_output=True, text=True, env=environment(home)).stdout
+    names, wanted = [], False
+    for line in listed.splitlines():
+        if line and not line.startswith(" "):
+            wanted = line.strip() in ("CORE COMMANDS", "GITHUB ACTIONS COMMANDS", "ADDITIONAL COMMANDS")
+        elif wanted and ":" in line:
+            names.append(line.split(":")[0].strip())
+    return names
+
+
+class TheTableOfGroups(unittest.TestCase):
+    @unittest.skipUnless(GH, "gh is not installed on this machine")
+    def test_the_table_holds_every_command_the_installed_gh_lists(self):
+        home, _, side = bounded_tree(self)
+        names = commands_gh_lists(home)
+        self.assertGreater(len(names), 20)
+        self.assertIn("pr", names)
+        for name in names:
+            if name in ALWAYS_A_READ:
+                continue
+            with self.subTest(command=name):
+                write = "sudo gh api -X POST x" if name == "api" else "sudo gh " + name + " create x"
+                self.assertEqual(decision(run_program(home, stdin=shell_call(side, write))), "deny")
 
 
 class BoundedSession(unittest.TestCase):
