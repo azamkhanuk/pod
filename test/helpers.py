@@ -38,6 +38,23 @@ def run_program(home, args=(), stdin="", cwd=None, extra=None, timeout=60):
     return result
 
 
+def run_program_in_a_removed_folder(home, stdin, extra=None):
+    gone = home / "removed-under-the-hook"
+    gone.mkdir()
+    started_there = 'cd "$1" && rmdir "$1" && exec "$2" -I "$3"'
+    result = subprocess.run(
+        ["/bin/sh", "-c", started_there, "sh", str(gone), PYTHON, str(PROGRAM)],
+        input=stdin.encode(),
+        capture_output=True,
+        cwd=str(home),
+        env=environment(home, extra),
+        timeout=60,
+    )
+    result.stdout = result.stdout.decode()
+    result.stderr = result.stderr.decode()
+    return result
+
+
 def run_install(home, args=(), extra=None):
     return subprocess.run(
         ["/bin/sh", str(INSTALL), *args],

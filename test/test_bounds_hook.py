@@ -7,6 +7,7 @@ from helpers import (
     decision,
     make_work_tree,
     run_program,
+    run_program_in_a_removed_folder,
     scratch,
     session_start,
     shell_call,
@@ -400,6 +401,23 @@ class BoundedSession(unittest.TestCase):
         result = run_program(home, stdin="not json", extra={"CLAUDE_PROJECT_DIR": str(side)})
         self.assertEqual(decision(result), "deny")
 
+    def test_a_hook_started_in_a_folder_that_has_been_removed_still_judges_by_the_calls_own_folder(self):
+        home, _, side = bounded_tree(self)
+        result = run_program_in_a_removed_folder(home, shell_call(side, "git push"))
+        self.assertEqual(result.returncode, 0, result.stderr)
+        self.assertEqual(decision(result), "deny")
+
+    def test_a_hook_started_in_a_removed_folder_still_judges_by_the_project_folder_where_the_call_names_none(self):
+        home, _, side = bounded_tree(self)
+        for folder in (7, "relative/folder", "a\u0000b"):
+            with self.subTest(folder=folder):
+                call = tool_call(folder, "Bash", {"command": "git push"}) if isinstance(folder, str) else json.dumps(
+                    {"hook_event_name": "PreToolUse", "tool_name": "Bash", "tool_input": {"command": "git push"}, "cwd": folder}
+                )
+                result = run_program_in_a_removed_folder(home, call, extra={"CLAUDE_PROJECT_DIR": str(side)})
+                self.assertEqual(result.returncode, 0, result.stderr)
+                self.assertEqual(decision(result), "deny")
+
     def test_a_session_start_in_a_bounded_tree_is_given_the_standing_text(self):
         home, _, side = bounded_tree(self)
         result = run_program(home, stdin=session_start(side))
@@ -409,6 +427,14 @@ class BoundedSession(unittest.TestCase):
 
 
 class UnboundedSession(unittest.TestCase):
+    def test_a_hook_started_in_a_removed_folder_says_nothing_where_nothing_is_bounded(self):
+        home = scratch(self)
+        _, side = make_work_tree(home)
+        for folder in (str(side), "relative/folder", "a\u0000b"):
+            with self.subTest(folder=folder):
+                result = run_program_in_a_removed_folder(home, shell_call(folder, "git push"))
+                self.assertEqual((result.returncode, result.stdout, result.stderr), (0, "", ""))
+
     def test_a_session_outside_a_bounded_tree_is_told_nothing_of_a_push(self):
         home = scratch(self)
         _, side = make_work_tree(home)

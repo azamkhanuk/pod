@@ -462,18 +462,26 @@ def refusal_of_call(payload):
 
 
 def marker_for_session(payload):
-    folders = [os.environ.get("CLAUDE_PROJECT_DIR"), os.getcwd()]
+    folders = [os.environ.get("CLAUDE_PROJECT_DIR")]
+    try:
+        folders.append(os.getcwd())
+    except OSError:
+        pass
     if payload and isinstance(payload.get("cwd"), str):
         folders.append(payload["cwd"])
-    return marker_in_force(folders)
+    for folder in folders:
+        try:
+            marker = marker_in_force([folder])
+        except (OSError, ValueError):
+            continue
+        if marker:
+            return marker
+    return None
 
 
 def answer_hook(raw):
     payload = read_payload(raw)
-    try:
-        marker = marker_for_session(payload)
-    except (OSError, ValueError):
-        return 0
+    marker = marker_for_session(payload)
     if not marker:
         return 0
     not_put_back = put_back(marker)
