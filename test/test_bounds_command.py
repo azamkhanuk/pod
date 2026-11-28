@@ -1,6 +1,7 @@
 import json
 import os
 import threading
+import time
 import unittest
 from datetime import date
 
@@ -206,7 +207,14 @@ class HookEntries(unittest.TestCase):
         settings.parent.mkdir(parents=True)
         settings.write_text(json.dumps({"filler": ["x" * 40] * 400000}))
         theirs = '{"model": "written meanwhile"}\n'
-        writer = threading.Timer(0.15, lambda: settings.write_text(theirs))
+
+        def write_once_the_program_has_read_the_file():
+            waited_until = time.monotonic() + 30
+            while not list(settings.parent.glob("settings.json.bak-*")) and time.monotonic() < waited_until:
+                time.sleep(0.001)
+            settings.write_text(theirs)
+
+        writer = threading.Thread(target=write_once_the_program_has_read_the_file)
         writer.start()
         result = run_program(home, ["hook-entry", "add", "--settings", str(settings)])
         writer.join()
