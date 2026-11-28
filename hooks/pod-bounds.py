@@ -142,11 +142,27 @@ def substitution_bodies(text):
     return bodies
 
 
+class Command(list):
+    redirected = None
+
+
 def located_program(command):
+    plain = command[: command.redirected]
     for locator in LOCATORS:
-        if command[: len(locator)] == locator and len(command) == len(locator) + 1:
-            return command[-1]
+        if plain[: len(locator)] == locator and len(plain) == len(locator) + 1:
+            return plain[-1]
     return None
+
+
+def located_in(quoted):
+    if quoted.startswith("$(") and quoted.endswith(")"):
+        body = quoted[2:-1]
+    elif len(quoted) > 1 and quoted[0] == quoted[-1] == "`":
+        body = quoted[1:-1]
+    else:
+        return None
+    found, _ = commands_in(body, locate=False)
+    return located_program(found[0]) if len(found) == 1 else None
 
 
 def quote_end(text, index):
@@ -189,10 +205,10 @@ def substitution_end(text, index):
     return None
 
 
-def commands_in(text):
+def commands_in(text, locate=True):
     found, quoted = [], []
     stack = []
-    words, word = [], None
+    words, word = Command(), None
     index, length = 0, len(text)
     left_open = 0
 
@@ -213,14 +229,16 @@ def commands_in(text):
         close_word()
         if words:
             found.append(words)
-        words = []
+        words = Command()
 
     def leave():
         nonlocal words, word
         close_command()
-        words, word, _, before = stack.pop()
+        words, word, opened_by, before = stack.pop()
         named = located_program(found[before]) if len(found) == before + 1 else None
-        if named and word and word[-1] == "$":
+        if named and opened_by == "`":
+            add(named)
+        elif named and word and word[-1] == "$":
             word[-1] = named
 
     while index < length:
@@ -251,7 +269,7 @@ def commands_in(text):
                 inner.append(text[end:close])
                 end = close
             body = "".join(inner)
-            add(body)
+            add((locate and located_in(body)) or body)
             quoted.append(body)
             index = end + 1
         elif char == "(" or (char == "$" and following == "("):
@@ -259,7 +277,7 @@ def commands_in(text):
                 add("$")
                 index += 1
             stack.append((words, word, ")", len(found)))
-            words, word = [], None
+            words, word = Command(), None
             index += 1
         elif char == ")":
             if stack and stack[-1][2] == ")":
@@ -272,9 +290,15 @@ def commands_in(text):
                 leave()
             else:
                 stack.append((words, word, "`", len(found)))
-                words, word = [], None
+                words, word = Command(), None
             index += 1
-        elif char in " \t<>" or (char == "\n" and stack):
+        elif char in "<>":
+            numbered = word is not None and "".join(word).isdigit()
+            close_word()
+            if words.redirected is None:
+                words.redirected = len(words) - int(numbered)
+            index += 2 if following == "&" else 1
+        elif char in " \t" or (char == "\n" and stack):
             close_word()
             index += 1
         elif char in ";&|\n":

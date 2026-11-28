@@ -110,6 +110,20 @@ REFUSED_COMMANDS = [
     'echo "$(echo "$(git -C "$tree" push)")"',
     'out="`git -C "$tree" push origin work`"',
     'echo "a $(echo ")") b" && git -C . push',
+    '"$(command -v gh)" pr create',
+    "`command -v gh` pr create",
+    '"`command -v gh`" pr create',
+    '"$(which gh)" pr create --fill',
+    "`which gh` pr create",
+    '"$(type -P gh)" pr create',
+    "`type -p gh` pr create",
+    '"$(command -v gh 2>/dev/null)" pr create',
+    "$(command -v gh 2>/dev/null) pr create",
+    "$(command -v gh 2>&1) pr create",
+    "`which gh 2> /dev/null` issue comment 3 -b x",
+    '"$(command -v git)" -C . push',
+    "`command -v git` -C . push origin work",
+    '"$(command -v acli)" jira workitem create',
 ]
 
 REFUSED_CODE = [
@@ -205,6 +219,11 @@ ALLOWED_COMMANDS = [
     'echo "$(git -C "$tree" status --short)"',
     'title="$(gh pr view "$number" --json title)"',
     'echo "an open $( in a sentence" && git -C . status',
+    '"$(command -v gh)" pr view 5',
+    "`command -v gh 2>/dev/null` pr list",
+    'echo "$(command -v gh acli az)"',
+    '"$(command -v git)" -C . status',
+    'ls "$(command -v gh)"',
 ]
 
 REFUSED_TOOLS = [
@@ -383,6 +402,8 @@ class BoundedSession(unittest.TestCase):
             "chains of subcommands": "echo " + "az repos list " * 70_000,
             "substitutions": "$(a " * 200_000 + ")" * 200_000,
             "open quotes": 'echo "' + "$( " * 300_000 + '"',
+            "programs found in quotes": "echo " + '"$(command -v ls 2>/dev/null)" ' * 35_000,
+            "one long substitution in quotes": 'echo "$(' + "a " * 500_000 + ')"',
         }
         for name, long_text in long_texts.items():
             with self.subTest(name=name):
