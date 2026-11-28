@@ -30,7 +30,7 @@ Do these in order, and start no worker until each has passed. A stop here is one
 5. **The repository.** A run works in the one git repository this session's folder is in. `context-central config --get repos` gives its `baseBranch` where the map registers it. Where the folder is in no repository, ask the owner which one the work is in.
 6. **The piece of work.** Run `context-central resolve` on what was typed. An item that is there starts at the step its state file names under Next. Anything else is new: give it a short plain name in small letters, digits and dashes, tell the owner the name in one line, and start at research.
 7. **The work tree.** One work tree serves the whole run. Where Orca lists one of that name for this repository, left by an earlier run, go on in it. Otherwise make it with `orca worktree create`, with no agent in it: its name is the piece of work's, its base is the repo's `baseBranch` where the map gives one, and its branch has the name the project's own rules give a work branch, in its instruction files, its standards note or a commit skill of its own. Where they give none, pass no branch. Keep the `id`, the `path` and the `branch` the receipt gives, and never make a selector up.
-8. **The bounds.** Fill in `references/worker.md` below its dividing line: the piece of work's name, today's date, and this session's terminal handle as the coordinator's address. Save it, and run `/usr/bin/python3 -I ~/.claude/hooks/pod-bounds.py set --worktree <the path> --text-file <the file>`. It prints where the marker is. Where it exits other than 0, stop and say what it printed: without the marker no worker is bounded.
+8. **The bounds.** Fill in `references/worker.md` below its dividing line: the piece of work's name, today's date, and this session's terminal handle as the coordinator's address. Save it, and run `/usr/bin/python3 -I ~/.claude/hooks/pod-bounds.py set --worktree <the path> --text-file <the file>`. It has git itself refuse a push from that work tree, through a hooks folder of the run's own that it names in the repository's config for this one work tree, and it prints where the marker is. Run it for a work tree an earlier run left as well. Where it exits other than 0, stop and say what it printed: without the marker no worker is bounded.
 
 ## 2. A step
 
@@ -55,14 +55,15 @@ A run also ends where the owner's words said to stop, such as "stop before the b
 
 ## 3. The end of a run
 
-A run that is waiting on the owner, or that failed, clears nothing: its work tree stays, bounded, and the same piece of work typed after `/pod` picks it up. Say in your last message that the work tree is still bounded, and that `/usr/bin/python3 -I ~/.claude/hooks/pod-bounds.py clear --worktree <the path>` lifts it.
+A run that is waiting on the owner, or that failed, clears nothing: its work tree stays, bounded, and the same piece of work typed after `/pod` picks it up. Say in your last message that the work tree is still bounded, that git refuses a push from it until then, the owner's own included, and that `/usr/bin/python3 -I ~/.claude/hooks/pod-bounds.py clear --worktree <the path>` lifts it.
 
 When the last step has closed:
 
 1. **Clean.** `git -C <the work tree> status --porcelain` prints nothing: nothing is uncommitted, and nothing untracked is left. Then `git -C <the work tree> status --porcelain --ignored` shows what git ignores there. A line under the map's folder, which in a work tree sits at the place `context-central where` gives it in the main checkout, is a draft that was never taken into the map: run `context-central take` from the work tree's folder, and look again. Where the first prints anything, or a draft is still there after the take, leave the work tree as it is and say what is in it. Any other ignored file, such as what a test run or a build leaves, goes with the work tree.
 2. **The workers.** Release each one not yet released. Where a release comes back unknown, look at the worker with `orca orchestration worker-show` and try once more. Never close a terminal by hand.
-3. **The work tree.** Remove it with `orca worktree rm`, by its `id`, with no flag that forces the removal and none that deletes the branch. The branch and its commits stay, and the marker goes with the work tree.
-4. **The run note.** Write what was cleared, and what was not and why.
+3. **The bounds.** Run `/usr/bin/python3 -I ~/.claude/hooks/pod-bounds.py clear --worktree <the path>`, which takes the run's two lines out of the repository's config. Where it prints anything or exits other than 0, leave the work tree as it is and say what it printed.
+4. **The work tree.** Remove it with `orca worktree rm`, by its `id`, with no flag that forces the removal and none that deletes the branch. The branch and its commits stay.
+5. **The run note.** Write what was cleared, and what was not and why.
 
 Then close in this shape, where a line in angle brackets is given once for each there is and left out where there is none:
 

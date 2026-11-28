@@ -13,7 +13,9 @@ The owner's own words: "When it comes to completion it does not, and it strictly
 - Make local commits only, as the git identity the repository resolves. Never set an author or a committer.
 - Push nothing, open no pull request, and post no comment on a ticket or a pull request, by a program or by a server's tool. This holds whatever the estate's write rules allow: where the step would push or post under them, do not, and say in your closing answer what is ready and left to the owner.
 - Reading stays as the step has it: read a ticket or a pull request through its connection.
-- A guard refuses a push and a write. Where it refuses a command, do not try the same thing another way.
+- Git itself refuses a push from this work tree, and a guard reads each command before it runs and refuses a push and a write. A refusal is one of two kinds:
+  - A refused act, a push or a write: do not try the same thing in another form. Tell your coordinator what was refused.
+  - Refused words that only name a program, as in a commit's message, a search or a line of a file you are writing: word them another way and go on. Nobody needs to be asked.
 
 ## Where the step would put something to the person
 
@@ -27,7 +29,7 @@ Put it to your coordinator through Orca instead, and then end your turn: Orca wa
 ## Nobody can answer a prompt at this terminal
 
 - Run nothing that needs a yes at a permission prompt. Remove nothing through a variable or a wildcard: write the folder's path out in the command.
-- Where a command is refused or held, do not try it in another form. Ask your coordinator.
+- Where a command is held at a prompt, do not try it in another form. Ask your coordinator.
 
 ## When the step closes
 
