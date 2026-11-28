@@ -201,6 +201,19 @@ class Install(unittest.TestCase):
         self.assertFalse((other / "settings.json").exists())
         self.assertNotEqual(result.stdout.splitlines()[-1], "All good.")
 
+    def test_a_link_to_a_folder_at_the_programs_place_is_in_the_way_as_a_folder_is(self):
+        home = scratch(self)
+        elsewhere = home / "a folder elsewhere"
+        elsewhere.mkdir()
+        in_the_way = home / PROGRAM_PLACE
+        in_the_way.parent.mkdir(parents=True)
+        os.symlink(elsewhere, in_the_way)
+        result = run_install(home)
+        self.assertEqual(result.returncode, 1)
+        self.assertIn("in the way " + str(in_the_way), result.stdout)
+        self.assertEqual(os.listdir(elsewhere), [])
+        self.assertFalse(settings_file(home).exists())
+
     def test_a_copy_that_fails_leaves_the_older_copy_whole_and_adds_no_hook_entry(self):
         home = scratch(self)
         installed = home / PROGRAM_PLACE

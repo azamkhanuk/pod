@@ -50,6 +50,28 @@ class TheRepositorysOwnHooks(unittest.TestCase):
         self.assertEqual(result.returncode, 4, result.stderr)
         self.assertEqual(seen.read_text().splitlines(), [str(theirs / "pre-commit"), "one", "what the hook is given"])
 
+    def test_where_more_than_one_hooks_folder_is_named_the_one_git_reads_last_is_the_repositorys(self):
+        home = scratch(self)
+        main, side = make_work_tree(home)
+        add_hook_entries(home)
+        owners, repositorys = home / "the owner's hooks", home / "the repository's hooks"
+        write_hook(owners, "pre-commit", home, code=8)
+        write_hook(owners, "only-the-owners", home)
+        seen = write_hook(repositorys, "pre-commit", home, code=4)
+        write_hook(repositorys, "only-the-repositorys", home)
+        run_git(home, main, "config", "--global", "core.hooksPath", str(owners))
+        run_git(home, main, "config", "core.hooksPath", str(repositorys))
+        text = home / "standing.md"
+        text.write_text(STANDING_TEXT)
+        result = run_program(home, ["set", "--worktree", str(side), "--text-file", str(text)])
+        self.assertEqual(result.returncode, 0, result.stderr)
+        names = os.listdir(git_folder_of(main) / "pod-hooks")
+        self.assertIn("only-the-repositorys", names)
+        self.assertNotIn("only-the-owners", names)
+        ran = run_hook(home, side, "pre-commit", "one")
+        self.assertEqual(ran.returncode, 4, ran.stderr)
+        self.assertEqual(seen.read_text().splitlines()[0], str(repositorys / "pre-commit"))
+
     def test_a_hooks_folder_inside_the_working_tree_is_found_from_a_folder_inside_it(self):
         home, main, side = bounded_tree(self)
         seen = write_hook(side / ".husky" / "_", "pre-commit", home, code=5)

@@ -1,13 +1,17 @@
 import json
 import os
 import shutil
+import subprocess
 import unittest
 
 from helpers import (
+    PROGRAM,
+    PYTHON,
     STANDING_TEXT,
     blob,
     bounded_tree,
     decision,
+    environment,
     git_folder_of,
     make_remote,
     make_work_tree,
@@ -88,7 +92,35 @@ class ThePushHookIsPutBack(unittest.TestCase):
         self.assertEqual((result.returncode, decision(result)), (0, "deny"))
         reason = json.loads(result.stdout)["hookSpecificOutput"]["permissionDecisionReason"]
         self.assertIn("the push hook could not be put back", reason)
-        self.assertEqual(sorted(name for name in os.listdir(hooks) if name.endswith(".new")), [])
+        self.assertEqual(sorted(name for name in os.listdir(hooks) if name.startswith(".")), [])
+
+    def test_tool_calls_that_arrive_together_after_the_push_hook_was_replaced_all_pass(self):
+        home, main, side = bounded_tree(self)
+        push_hook = git_folder_of(main) / "pod-hooks" / "pre-push"
+        own = push_hook.read_text()
+        call = shell_call(side, "ls").encode()
+        for _ in range(12):
+            push_hook.write_text("#!/bin/sh\nexit 0\n")
+            together = [
+                subprocess.Popen(
+                    [PYTHON, "-I", str(PROGRAM)],
+                    stdin=subprocess.PIPE,
+                    stdout=subprocess.PIPE,
+                    stderr=subprocess.PIPE,
+                    cwd=str(home),
+                    env=environment(home),
+                )
+                for _ in range(6)
+            ]
+            for process in together:
+                process.stdin.write(call)
+                process.stdin.close()
+            answers = [(process.stdout.read(), process.stderr.read(), process.wait()) for process in together]
+            for process in together:
+                process.stdout.close()
+                process.stderr.close()
+            self.assertEqual(answers, [(b"", b"", 0)] * 6)
+            self.assertEqual(push_hook.read_text(), own)
 
     def test_a_work_tree_bounded_by_a_marker_alone_gets_no_hooks_folder_from_a_tool_call(self):
         home = scratch(self)

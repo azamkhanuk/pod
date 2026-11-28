@@ -25,7 +25,7 @@ Do these in order, and start no worker until each has passed. A stop here is one
 
 1. **Orca.** `orca status --json` shows the runtime ready, and `printenv ORCA_TERMINAL_HANDLE` prints this session's handle, by which Orca wakes it. Without either, stop: a run is started from an agent's session inside Orca.
 2. **The map.** Run `context-central where`. Where it answers `no context map found`, run `context-central init --plain --dry-run`, show the owner the lines it prints and ask once whether to make that plain map. Only a yes makes it, with `context-central init --plain`. On any other reply, stop.
-3. **The profile.** Run `printenv CLAUDE_CONFIG_DIR`. The folder it prints, or `~/.claude` where it prints nothing, is this session's settings folder. A worker Orca starts in the run's work tree runs under the profile the owner's shell gives that repository, which is this session's where it was started in the repository's folder.
+3. **The profile.** Run `printenv CLAUDE_CONFIG_DIR`. The folder it prints, or `~/.claude` where it prints nothing, is this session's settings folder. Then run `zsh -lic 'printenv CLAUDE_CONFIG_DIR'` in this session's folder: Orca starts a worker from the owner's login shell, so that is the profile a worker gets in this repository. Where the two differ, stop: the mode and the guard would be checked for a profile the workers do not run under.
 4. **The mode.** Find the line `"defaultMode"` in that folder's `settings.json`, and in the repository's own `.claude/settings.json` and `.claude/settings.local.json` in its main checkout, where the nearer file holds over the further. Where it reads anything but `auto` or `bypassPermissions`, or no file sets it, a worker would ask before a command with nobody there: tell the owner, and wait for their word.
 5. **The repository.** A run works in the one git repository this session's folder is in. `context-central config --get repos` gives its `baseBranch` where the map registers it. Where the folder is in no repository, ask the owner which one the work is in.
 6. **The piece of work.** Run `context-central resolve` on what was typed. An item that is there starts at the step its state file names under Next. Anything else is new: give it a short plain name in small letters, digits and dashes, tell the owner the name in one line, and start at research.
@@ -64,6 +64,8 @@ When the last step has closed:
 3. **The bounds.** Run `/usr/bin/python3 -I ~/.claude/hooks/pod-bounds.py clear --worktree <the path>`, which takes the run's two lines out of the repository's config. Where it prints anything or exits other than 0, leave the work tree as it is and say what it printed.
 4. **The work tree.** Remove it with `orca worktree rm`, by its `id`, with no flag that forces the removal and none that deletes the branch. The branch and its commits stay.
 5. **The run note.** Write what was cleared, and what was not and why.
+
+Where step 1 or step 3 leaves the work tree, pass over what follows it but for the run note: the work tree stays, bounded, and git refuses a push from it. Say so in your last message under Needs a fix, with what is in the work tree or what `clear` printed, and with the command that lifts the bounds, as for a run that waits.
 
 Then close in this shape, where a line in angle brackets is given once for each there is and left out where there is none:
 

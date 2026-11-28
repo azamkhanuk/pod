@@ -150,6 +150,11 @@ REFUSED_COMMANDS = [
     "az group delete --name x",
     "az login",
     "acli feedback create",
+    "if (gh my-extension create x); then :; fi",
+    "diff <(gh my-extension create x) notes.txt",
+    "2>/dev/null gh my-extension create x",
+    ">/dev/null 2>&1 gh my-extension create x",
+    "FOO=1 2>/dev/null gh my-extension create x",
     "sudo gh discussion create",
     "sudo gh skill install o/r",
     "sudo gh agent-task create x",
@@ -168,12 +173,19 @@ REFUSED_CODE = [
     'spawnSync(\n  "git",\n  ["push", "origin", branch],\n)',
     'subprocess.run(["git", "-C", tree,\n  "push", "origin"])',
     'execFileSync("gh", [\n  "pr",\n  "create",\n  "--fill",\n])',
+    "await $`gh my-extension create x`",
 ]
 
 ALLOWED_CODE = [
     "const r = await $`gh pr view 5`; console.log(r.stdout)",
     'const out = await $`git status --short`; ({out, note: "nothing pushed"})',
     'console.log("gh is optional")',
+    'print("gh", "acli")',
+    'console.log("gh", "is", "optional")',
+    'gh = shutil.which("gh")',
+    "const [gh, az] = tools",
+    "const run = (gh, az) => gh.version(az)",
+    'subprocess.run(["gh", "my-extension", "list"])',
     'console.log("$(" + name + ")")',
 ]
 
@@ -284,6 +296,12 @@ ALLOWED_COMMANDS = [
     "if true; then gh my-extension create x; fi",
     "echo gh my-extension create x",
     'git commit -m "gh my-extension create is how a thing is made"',
+    "gh status --org x",
+    "tools=(gh acli az)",
+    "for tool in gh acli az; do command -v $tool; done",
+    "python3 - <<'EOF'\nimport shutil\ngh = shutil.which(\"gh\")\nprint(\"gh\", \"acli\", gh)\nEOF",
+    "node -e 'console.log(\"gh\", \"is\", \"optional\")'",
+    "2>/dev/null gh my-extension list",
 ]
 
 REFUSED_TOOLS = [

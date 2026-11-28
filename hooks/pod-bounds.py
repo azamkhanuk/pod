@@ -46,6 +46,8 @@ SUBCOMMANDS_READ = 12
 LITERAL_PUSH = re.compile(r"\bgit[ \t]+(?:push|send-pack)\b", re.IGNORECASE)
 SUBCOMMAND_WORD = re.compile(r"^[a-z][a-z0-9-]*$")
 ASSIGNMENT = re.compile(r"^[A-Za-z_][A-Za-z0-9_]*\+?=")
+NAME_LIKE = re.compile(r"[A-Za-z0-9]")
+PLAIN_NAME = re.compile(r"^[A-Za-z0-9._/-]+$")
 NAME_WORDS = re.compile(r"[A-Z]+(?![a-z])|[A-Z]?[a-z]+|\d+")
 LIST_MARKS = str.maketrans({"[": " ", "]": " ", ",": " "})
 
@@ -145,11 +147,12 @@ def substitution_bodies(text):
 
 
 class Command(list):
-    redirected = None
+    heads = True
+    redirections = frozenset()
 
 
 def located_program(command):
-    plain = command[: command.redirected]
+    plain = [word for index, word in enumerate(command) if index not in command.redirections]
     for locator in LOCATORS:
         if plain[: len(locator)] == locator and len(plain) == len(locator) + 1:
             return plain[-1]
@@ -207,12 +210,18 @@ def substitution_end(text, index):
     return None
 
 
-def commands_in(text, locate=True):
+def commands_in(text, locate=True, heads=True):
     found, quoted = [], []
     stack = []
-    words, word = Command(), None
+    word = None
     index, length = 0, len(text)
     left_open = 0
+    target_due = False
+
+    def fresh():
+        made = Command()
+        made.heads = heads
+        return made
 
     def add(piece):
         nonlocal word
@@ -220,29 +229,39 @@ def commands_in(text, locate=True):
             word = []
         word.append(piece)
 
+    def redirection(position):
+        if not isinstance(words.redirections, set):
+            words.redirections = set()
+        words.redirections.add(position)
+
     def close_word():
-        nonlocal word
+        nonlocal word, target_due
         if word is not None:
+            if target_due:
+                redirection(len(words))
+                target_due = False
             words.append("".join(word))
             word = None
 
     def close_command():
-        nonlocal words
+        nonlocal words, target_due
         close_word()
+        target_due = False
         if words:
             found.append(words)
-        words = Command()
+        words = fresh()
 
     def leave():
-        nonlocal words, word
+        nonlocal words, word, heads, target_due
         close_command()
-        words, word, opened_by, before = stack.pop()
+        words, word, opened_by, before, heads, target_due = stack.pop()
         named = located_program(found[before]) if len(found) == before + 1 else None
         if named and opened_by == "`":
             add(named)
         elif named and word and word[-1] == "$":
             word[-1] = named
 
+    words = fresh()
     while index < length:
         char = text[index]
         following = text[index + 1] if index + 1 < length else ""
@@ -275,11 +294,14 @@ def commands_in(text, locate=True):
             quoted.append(body)
             index = end + 1
         elif char == "(" or (char == "$" and following == "("):
-            if char == "$":
+            substitution = char == "$"
+            inside = substitution or (heads and word is None)
+            if substitution:
                 add("$")
                 index += 1
-            stack.append((words, word, ")", len(found)))
-            words, word = Command(), None
+            stack.append((words, word, ")", len(found), heads, target_due and substitution))
+            heads, target_due = inside, False
+            words, word = fresh(), None
             index += 1
         elif char == ")":
             if stack and stack[-1][2] == ")":
@@ -291,14 +313,15 @@ def commands_in(text, locate=True):
             if stack and stack[-1][2] == "`":
                 leave()
             else:
-                stack.append((words, word, "`", len(found)))
-                words, word = Command(), None
+                stack.append((words, word, "`", len(found), heads, target_due))
+                heads, target_due = True, False
+                words, word = fresh(), None
             index += 1
         elif char in "<>":
-            numbered = word is not None and "".join(word).isdigit()
+            if word is not None and "".join(word).isdigit():
+                redirection(len(words))
             close_word()
-            if words.redirected is None:
-                words.redirected = len(words) - int(numbered)
+            target_due = True
             index += 2 if following == "&" else 1
         elif char in " \t" or (char == "\n" and stack):
             close_word()
@@ -407,21 +430,23 @@ def passes(program, groups, words, index, verdicts, at_head):
     if index == len(words):
         return True
     if words[index] not in groups:
-        return not at_head or words[index + 1 : index + 2] in ([verb] for verb in (GH_READS if program == "gh" else READ_VERBS))
+        if not at_head or not NAME_LIKE.search(words[index]):
+            return True
+        return words[index + 1 : index + 2] in ([verb] for verb in (GH_READS if program == "gh" else READ_VERBS))
     return known_read(program, words, index, verdicts)
 
 
-def refusal_of_words(words, heads_count):
+def refusal_of_words(words):
     verdicts = {}
     head = 0
-    while heads_count and head < len(words) and ASSIGNMENT.match(words[head]):
+    while words.heads and head < len(words) and (head in words.redirections or ASSIGNMENT.match(words[head])):
         head += 1
     for index, word in enumerate(words):
         program = os.path.basename(word).lower()
         if program == "git" and git_pushes(words, index + 1):
             return PUSH_REFUSED
         groups = PROGRAM_GROUPS.get(program)
-        if groups and not passes(program, groups, words, index + 1, verdicts, heads_count and index == head):
+        if groups and not passes(program, groups, words, index + 1, verdicts, words.heads and index == head):
             return (
                 "a call of `" + program + "` is let through only where it is a known read: "
                 "read a ticket or a pull request with `context-central fetch`, "
@@ -430,10 +455,10 @@ def refusal_of_words(words, heads_count):
     return None
 
 
-def refusal_of_commands(text, depth, heads_count):
-    commands, quoted = commands_in(text.translate(LIST_MARKS))
+def refusal_of_commands(text, depth, heads):
+    commands, quoted = commands_in(text.translate(LIST_MARKS), heads=heads)
     for words in commands:
-        why = refusal_of_words(words, heads_count)
+        why = refusal_of_words(words)
         if why:
             return why
     if depth < NESTING_LIMIT:
@@ -446,10 +471,10 @@ def refusal_of_commands(text, depth, heads_count):
     return None
 
 
-def refusal_of_text(text):
+def refusal_of_text(text, is_a_command):
     if LITERAL_PUSH.search(text):
         return PUSH_REFUSED
-    return refusal_of_commands(text, 0, True)
+    return refusal_of_commands(text, 0, is_a_command)
 
 
 def tool_writes(tool):
@@ -486,7 +511,7 @@ def refusal_of_call(payload):
         return "a tool of a server that writes is not used in a pod run" if tool_writes(tool) else None
     for field in SCANNED_FIELDS:
         if field in dict(tool_input):
-            why = refusal_of_text(tool_input[field] + "")
+            why = refusal_of_text(tool_input[field] + "", field == "command")
             if why:
                 return why
     return None
@@ -651,11 +676,18 @@ def settings_in_force():
     return files
 
 
-def marker_for_tree(folder):
-    git_folder = git_folder_at(os.path.abspath(folder))
-    if not git_folder or not os.path.isdir(git_folder):
-        return None
-    return os.path.join(git_folder, MARKER_NAME)
+def tree_of(folder):
+    current = os.path.abspath(folder)
+    if not os.path.isdir(current):
+        return None, None
+    while True:
+        if os.path.lexists(os.path.join(current, ".git")):
+            git_folder = git_folder_at(current)
+            return current, git_folder if git_folder and os.path.isdir(git_folder) else None
+        parent = os.path.dirname(current)
+        if parent == current:
+            return None, None
+        current = parent
 
 
 def shell_quoted(words):
@@ -668,14 +700,15 @@ def push_hook_text(marker):
 
 
 def write_hook(path, text):
+    handle, own_copy = tempfile.mkstemp(dir=os.path.dirname(path), prefix=".pod-")
     try:
-        with open(path + ".new", "w", encoding="utf-8") as handle:
-            handle.write(text)
-        os.chmod(path + ".new", 0o755)
-        os.replace(path + ".new", path)
+        with os.fdopen(handle, "w", encoding="utf-8") as stream:
+            stream.write(text)
+        os.chmod(own_copy, 0o755)
+        os.replace(own_copy, path)
     finally:
-        if os.path.lexists(path + ".new"):
-            os.remove(path + ".new")
+        if os.path.lexists(own_copy):
+            os.remove(own_copy)
 
 
 def write_hooks(hooks, marker, others=(), only_missing=False):
@@ -750,55 +783,116 @@ def hooks_folder_git_names(folder):
     return (None, said) if code else (named, None)
 
 
-def take_out_includes_of_trees_that_are_gone(shared):
+def include_text(name):
+    path = name + "/" + HOOKS_CONFIG
+    if PLAIN_NAME.match(name):
+        return '[includeIf "gitdir:./' + name + '"]\n\tpath = ' + path
+    escaped = name.replace("\\", "\\\\").replace('"', '\\"')
+    return '[includeIf "gitdir:./' + escaped + '"]\n\tpath = "' + escaped + "/" + HOOKS_CONFIG + '"'
+
+
+def with_include(config, name):
+    section = include_text(name).encode("utf-8")
+    if not config or config.endswith(b"\n"):
+        return config + section + b"\n"
+    return config + b"\n" + section
+
+
+def without_include(config, name):
+    section = include_text(name).encode("utf-8")
+    if config.endswith(b"\n" + section):
+        return config[: -len(section) - 1]
+    return config.replace(section + b"\n", b"", 1)
+
+
+def rewrite(path, change):
+    lock = path + ".lock"
+    try:
+        handle = os.open(lock, os.O_WRONLY | os.O_CREAT | os.O_EXCL, 0o666)
+    except FileExistsError:
+        return None, None, "another program holds it, since " + lock + " is there"
+    try:
+        with os.fdopen(handle, "wb") as stream:
+            with open(path, "rb") as now:
+                before = now.read()
+            after = change(before)
+            stream.write(after)
+        if after != before:
+            shutil.copymode(path, lock)
+            os.replace(lock, path)
+    finally:
+        if os.path.lexists(lock):
+            os.remove(lock)
+    return before, after, None
+
+
+def includes_of_trees_that_are_gone(shared):
     code, listed, _ = git("config", "--file", shared, "-z", "--get-regexp", OWN_INCLUDES)
+    gone = []
     for entry in listed.split("\0") if code == 0 else []:
         key, _, value = entry.partition("\n")
         name = key[len("includeif.gitdir:./") : -len(".path")]
-        ours = value == name + "/" + HOOKS_CONFIG
-        if ours and not os.path.isdir(os.path.join(os.path.dirname(shared), name)):
-            code, _, said = git("config", "--file", shared, "--unset-all", include_key(name))
-            if code:
-                return said
-    return None
+        if value == name + "/" + HOOKS_CONFIG and not os.path.isdir(os.path.join(os.path.dirname(shared), name)):
+            gone.append(name)
+    return gone
 
 
-def bind_git(folder, marker, undo):
+def holds_include(shared, name):
+    return git("config", "--file", shared, "--get", include_key(name))[0] == 0
+
+
+def bind_git(root, marker, text, undo):
     git_folder = os.path.dirname(marker)
     hooks = os.path.join(git_folder, HOOKS_FOLDER)
     settings = os.path.join(git_folder, HOOKS_CONFIG)
-    shared, name, problem = shared_config_and_name(folder, git_folder)
+    shared, name, problem = shared_config_and_name(root, git_folder)
     if problem:
         return problem
     if not os.path.lexists(hooks):
         undo.append(lambda: shutil.rmtree(hooks, ignore_errors=True))
-    write_hooks(hooks, marker, hooks_of_the_repository(folder, hooks, os.path.dirname(shared)))
+    write_hooks(hooks, marker, hooks_of_the_repository(root, hooks, os.path.dirname(shared)))
     if not os.path.lexists(settings):
         undo.append(lambda: os.path.lexists(settings) and os.remove(settings))
     code, _, said = git("config", "--file", settings, "core.hooksPath", hooks)
     if code:
         return "the run's config file could not be written (" + said + ")"
-    said = take_out_includes_of_trees_that_are_gone(shared)
-    key = include_key(name)
-    had = git("config", "--file", shared, "--get", key)[0] == 0
-    if not said:
-        code, _, said = git("config", "--file", shared, "--replace-all", key, name + "/" + HOOKS_CONFIG)
+    gone = includes_of_trees_that_are_gone(shared)
+    had = holds_include(shared, name)
+
+    def with_the_run(config):
+        for other in gone:
+            config = without_include(config, other)
+        return config if had else with_include(config, name)
+
+    def as_it_was(config):
+        if config == after:
+            return before
+        return config if had else without_include(config, name)
+
+    before, after, said = rewrite(shared, with_the_run)
     if said:
-        return "the repository's config could not be written (" + said + ")"
-    if not had:
-        undo.append(lambda: git("config", "--file", shared, "--unset-all", key))
-    named, said = hooks_folder_git_names(folder)
+        return "the repository's config could not be written: " + said
+    undo.append(lambda: rewrite(shared, as_it_was))
+    named, said = hooks_folder_git_names(root)
     if not named or os.path.realpath(named) != os.path.realpath(hooks):
-        return "git names " + (named or said) + " as the hooks folder of " + folder + " and not the run's own, so it would refuse no push"
+        return "git names " + (named or said) + " as the hooks folder of " + root + " and not the run's own, so it would refuse no push"
+    if not os.path.lexists(marker):
+        undo.append(lambda: os.path.isfile(marker) and os.remove(marker))
+    with open(marker, "w", encoding="utf-8") as handle:
+        handle.write(text)
+    for other in gone:
+        if holds_include(shared, other):
+            git("config", "--file", shared, "--unset-all", include_key(other))
     return None
 
 
 def set_marker(folder, text_file):
-    marker = marker_for_tree(folder)
-    if not marker:
+    root, git_folder = tree_of(folder)
+    if not git_folder:
         return fail(folder + " is no git work tree, so nothing was set")
-    if is_main_checkout(folder):
+    if is_main_checkout(root):
         return fail(folder + " is a main checkout and not a work tree of its own, so nothing was set")
+    marker = os.path.join(git_folder, MARKER_NAME)
     try:
         with open(text_file, encoding="utf-8") as handle:
             text = handle.read()
@@ -814,31 +908,30 @@ def set_marker(folder, text_file):
             )
     undo = []
     try:
-        problem = bind_git(folder, marker, undo)
+        problem = bind_git(root, marker, text, undo)
     except OSError as error:
         problem = "`git` could not be started or a file of the run could not be written (" + str(error) + ")"
     if problem:
-        try:
-            for step in reversed(undo):
+        for step in reversed(undo):
+            try:
                 step()
-        except OSError:
-            pass
+            except OSError:
+                pass
         return fail(problem + ", so nothing was set")
-    with open(marker, "w", encoding="utf-8") as handle:
-        handle.write(text)
     print(marker)
     return 0
 
 
 def show_marker(folder):
-    marker = marker_for_tree(folder)
+    root, git_folder = tree_of(folder)
+    marker = os.path.join(git_folder, MARKER_NAME) if git_folder else None
     if not marker or not os.path.isfile(marker):
         print("not bounded")
         return 1
     print("bounded " + marker)
-    hooks = os.path.join(os.path.dirname(marker), HOOKS_FOLDER)
+    hooks = os.path.join(git_folder, HOOKS_FOLDER)
     try:
-        named, said = hooks_folder_git_names(folder)
+        named, said = hooks_folder_git_names(root)
     except OSError as error:
         named, said = None, "`git` could not be started (" + str(error) + ")"
     if named and os.path.realpath(named) == os.path.realpath(hooks):
@@ -849,17 +942,20 @@ def show_marker(folder):
 
 
 def clear_marker(folder):
-    marker = marker_for_tree(folder)
-    if not marker or is_main_checkout(folder):
+    if not os.path.isdir(folder):
+        return fail(folder + " is no folder, so nothing was cleared")
+    root, git_folder = tree_of(folder)
+    if not git_folder or is_main_checkout(root):
         return 0
-    git_folder = os.path.dirname(marker)
     try:
-        shared, name, problem = shared_config_and_name(folder, git_folder)
-        if not problem and git("config", "--file", shared, "--get", include_key(name))[0] == 0:
+        shared, name, problem = shared_config_and_name(root, git_folder)
+        if not problem and holds_include(shared, name):
+            problem = rewrite(shared, lambda config: without_include(config, name))[2]
+        if not problem and holds_include(shared, name):
             code, _, said = git("config", "--file", shared, "--unset-all", include_key(name))
             problem = (said or "git config exited " + str(code)) if code else None
     except OSError as error:
-        problem = "`git` could not be started (" + str(error) + ")"
+        problem = "`git` could not be started or the config could not be written (" + str(error) + ")"
     if problem:
         return fail(
             "the run's include could not be taken out of the repository's config (" + problem + "), "

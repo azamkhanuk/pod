@@ -72,7 +72,7 @@ copy() {
   source=$2
   if [ -f "$place" ] && [ ! -L "$place" ] && cmp -s "$source" "$place"; then
     echo "ok $place"
-  elif [ -d "$place" ] && [ ! -L "$place" ]; then
+  elif [ -d "$place" ]; then
     echo "in the way $place"
     failed=1
     program_missing=1
