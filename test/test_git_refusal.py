@@ -175,6 +175,30 @@ class TheSharedConfig(unittest.TestCase):
         self.assertEqual(run_program(home, ["clear", "--worktree", str(side)]).returncode, 0)
         self.assertEqual(run_git(home, main, "config", "--get", INCLUDE_KEY).returncode, 1)
 
+    def test_set_takes_out_the_include_of_a_work_tree_that_is_gone_though_it_is_in_another_form(self):
+        home, main, side, text = unbounded_tree(self)
+        config = main / ".git" / "config"
+        config.write_bytes(config.read_bytes() + b'[includeIf "gitdir:./worktrees/gone"]\n    path = "worktrees/gone/pod-bounds.gitconfig"\n')
+        self.assertEqual(set_bounds(home, side, text).returncode, 0)
+        self.assertEqual(run_git(home, main, "config", "--get", "includeIf.gitdir:./worktrees/gone.path").returncode, 1)
+        self.assertEqual(run_git(home, main, "config", "--get", INCLUDE_KEY).returncode, 0)
+
+    def test_a_shared_config_that_is_a_link_stays_a_link_and_the_file_it_leads_to_is_left_as_it_was(self):
+        home, main, side, text = unbounded_tree(self)
+        config = main / ".git" / "config"
+        kept = home / "kept elsewhere" / "config"
+        kept.parent.mkdir()
+        config.rename(kept)
+        os.symlink(kept, config)
+        before = kept.read_bytes()
+        bound = set_bounds(home, side, text)
+        self.assertEqual(bound.returncode, 1)
+        self.assertIn("nothing was set", bound.stderr)
+        self.assertTrue(config.is_symlink())
+        self.assertEqual(os.listdir(kept.parent), ["config"])
+        self.assertEqual(kept.read_bytes(), before)
+        self.assertEqual(left_by_set(main), [])
+
     def test_set_in_one_work_tree_leaves_the_include_of_another_that_is_still_there(self):
         home, main, side = bounded_tree(self)
         other = home / "other"
@@ -357,6 +381,34 @@ class ShowAndClear(unittest.TestCase):
         self.assertEqual(result.returncode, 1)
         self.assertIn("nothing was cleared", result.stderr)
         self.assertEqual(left_by_set(main), ["pod-bounds.gitconfig", "pod-bounds.md", "pod-hooks"])
+
+    def test_clear_removes_nothing_and_leaves_the_include_where_the_work_trees_git_folder_cannot_be_written(self):
+        home, main, side = bounded_tree(self)
+        folder = git_folder_of(main)
+        folder.chmod(0o555)
+        self.addCleanup(folder.chmod, 0o755)
+        result = run_program(home, ["clear", "--worktree", str(side)])
+        self.assertEqual(result.returncode, 1)
+        self.assertIn("still bounded", result.stderr)
+        self.assertNotIn("Traceback", result.stderr)
+        self.assertEqual(run_git(home, main, "config", "--get", INCLUDE_KEY).returncode, 0)
+        self.assertEqual(left_by_set(main), ["pod-bounds.gitconfig", "pod-bounds.md", "pod-hooks"])
+        self.assertEqual(run_program(home, ["show", "--worktree", str(side)]).returncode, 0)
+
+    def test_clear_says_what_is_left_and_keeps_the_marker_where_the_runs_hooks_cannot_be_removed(self):
+        home, main, side = bounded_tree(self)
+        hooks = git_folder_of(main) / "pod-hooks"
+        hooks.chmod(0o555)
+        self.addCleanup(hooks.chmod, 0o755)
+        result = run_program(home, ["clear", "--worktree", str(side)])
+        self.assertEqual(result.returncode, 1)
+        self.assertIn("could not be removed", result.stderr)
+        self.assertNotIn("Traceback", result.stderr)
+        self.assertEqual(run_git(home, main, "config", "--get", INCLUDE_KEY).returncode, 1)
+        self.assertEqual(left_by_set(main), ["pod-bounds.gitconfig", "pod-bounds.md", "pod-hooks"])
+        shown = run_program(home, ["show", "--worktree", str(side)])
+        self.assertEqual(shown.returncode, 1)
+        self.assertIn("git refuses no push", shown.stdout)
 
     def test_clear_is_quiet_where_nothing_is_set_though_the_shared_config_is_held(self):
         home, main, side, text = unbounded_tree(self)

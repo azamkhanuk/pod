@@ -46,7 +46,7 @@ SUBCOMMANDS_READ = 12
 LITERAL_PUSH = re.compile(r"\bgit[ \t]+(?:push|send-pack)\b", re.IGNORECASE)
 SUBCOMMAND_WORD = re.compile(r"^[a-z][a-z0-9-]*$")
 ASSIGNMENT = re.compile(r"^[A-Za-z_][A-Za-z0-9_]*\+?=")
-NAME_LIKE = re.compile(r"[A-Za-z0-9]")
+OPERATOR = re.compile(r"^[^A-Za-z0-9$]*=[^A-Za-z0-9$]*$")
 PLAIN_NAME = re.compile(r"^[A-Za-z0-9._/-]+$")
 NAME_WORDS = re.compile(r"[A-Z]+(?![a-z])|[A-Z]?[a-z]+|\d+")
 LIST_MARKS = str.maketrans({"[": " ", "]": " ", ",": " "})
@@ -313,6 +313,8 @@ def commands_in(text, locate=True, heads=True):
             if stack and stack[-1][2] == "`":
                 leave()
             else:
+                if target_due and word is None:
+                    add("")
                 stack.append((words, word, "`", len(found), heads, target_due))
                 heads, target_due = True, False
                 words, word = fresh(), None
@@ -322,7 +324,7 @@ def commands_in(text, locate=True, heads=True):
                 redirection(len(words))
             close_word()
             target_due = True
-            index += 2 if following == "&" else 1
+            index += 2 if following in ("&", "|") else 1
         elif char in " \t" or (char == "\n" and stack):
             close_word()
             index += 1
@@ -430,23 +432,26 @@ def passes(program, groups, words, index, verdicts, at_head):
     if index == len(words):
         return True
     if words[index] not in groups:
-        if not at_head or not NAME_LIKE.search(words[index]):
+        if not at_head or OPERATOR.match(words[index]):
             return True
         return words[index + 1 : index + 2] in ([verb] for verb in (GH_READS if program == "gh" else READ_VERBS))
     return known_read(program, words, index, verdicts)
 
 
-def refusal_of_words(words):
+def refusal_of_words(command):
+    words = command
+    if command.redirections:
+        words = [word for index, word in enumerate(command) if index not in command.redirections]
     verdicts = {}
     head = 0
-    while words.heads and head < len(words) and (head in words.redirections or ASSIGNMENT.match(words[head])):
+    while command.heads and head < len(words) and ASSIGNMENT.match(words[head]):
         head += 1
     for index, word in enumerate(words):
         program = os.path.basename(word).lower()
         if program == "git" and git_pushes(words, index + 1):
             return PUSH_REFUSED
         groups = PROGRAM_GROUPS.get(program)
-        if groups and not passes(program, groups, words, index + 1, verdicts, words.heads and index == head):
+        if groups and not passes(program, groups, words, index + 1, verdicts, command.heads and index == head):
             return (
                 "a call of `" + program + "` is let through only where it is a known read: "
                 "read a ticket or a pull request with `context-central fetch`, "
@@ -806,6 +811,7 @@ def without_include(config, name):
 
 
 def rewrite(path, change):
+    path = os.path.realpath(path)
     lock = path + ".lock"
     try:
         handle = os.open(lock, os.O_WRONLY | os.O_CREAT | os.O_EXCL, 0o666)
@@ -947,6 +953,9 @@ def clear_marker(folder):
     root, git_folder = tree_of(folder)
     if not git_folder or is_main_checkout(root):
         return 0
+    left = [os.path.join(git_folder, name) for name in (HOOKS_FOLDER, HOOKS_CONFIG, MARKER_NAME)]
+    if any(os.path.lexists(path) for path in left) and not os.access(git_folder, os.W_OK):
+        return fail(git_folder + " cannot be written to, so " + folder + " is still bounded and nothing was removed")
     try:
         shared, name, problem = shared_config_and_name(root, git_folder)
         if not problem and holds_include(shared, name):
@@ -961,10 +970,17 @@ def clear_marker(folder):
             "the run's include could not be taken out of the repository's config (" + problem + "), "
             "so " + folder + " is still bounded and nothing was removed"
         )
-    for left in (MARKER_NAME, HOOKS_CONFIG):
-        if os.path.lexists(os.path.join(git_folder, left)):
-            os.remove(os.path.join(git_folder, left))
-    shutil.rmtree(os.path.join(git_folder, HOOKS_FOLDER), ignore_errors=True)
+    try:
+        for path in left:
+            if os.path.isdir(path) and not os.path.islink(path):
+                shutil.rmtree(path)
+            elif os.path.lexists(path):
+                os.remove(path)
+    except OSError as error:
+        return fail(
+            "the run's include is out of the repository's config, so git itself refuses no push from " + folder + " now, "
+            "and what is left of the run there could not be removed (" + str(error) + ")"
+        )
     return 0
 
 
