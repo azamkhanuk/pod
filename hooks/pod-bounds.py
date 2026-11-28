@@ -8,6 +8,9 @@ import tempfile
 from datetime import date
 
 MARKER_NAME = "pod-bounds.md"
+HOOKS_FOLDER = "pod-hooks"
+HOOKS_CONFIG = "pod-bounds.gitconfig"
+OWN_INCLUDES = r"^includeif\.gitdir:\./.+\.path$"
 HOOK_COMMAND = '/usr/bin/python3 -I "$HOME/.claude/hooks/pod-bounds.py"'
 HOOK_MATCHERS = {
     "PreToolUse": "Bash|Monitor|REPL|mcp__.*",
@@ -55,6 +58,7 @@ ADVICE = (
     "Commit locally, as the git identity the repository resolves, and stop there. "
     "Where this was a write or a push, look for no other way to do it: tell your coordinator what was refused."
 )
+PUSH_HOOK_WHY = "a push does not leave this machine in a pod run, and here git itself refuses one"
 
 
 def linked_git_folder(folder, dot_git):
@@ -593,11 +597,105 @@ def marker_for_tree(folder):
     return os.path.join(git_folder, MARKER_NAME)
 
 
+def shell_quoted(words):
+    return "'" + words.replace("'", "'\\''") + "'"
+
+
+def push_hook_text(marker):
+    words = ADVICE.format(marker=marker, why=PUSH_HOOK_WHY) + " Only the owner lifts these bounds."
+    return "#!/bin/sh\nprintf '%s\\n' " + shell_quoted(words) + " >&2\nexit 1\n"
+
+
+def write_hook(path, text):
+    with open(path + ".new", "w", encoding="utf-8") as handle:
+        handle.write(text)
+    os.chmod(path + ".new", 0o755)
+    os.replace(path + ".new", path)
+
+
+def write_hooks(hooks, marker):
+    os.makedirs(hooks, exist_ok=True)
+    write_hook(os.path.join(hooks, "pre-push"), push_hook_text(marker))
+
+
+def git(*arguments):
+    import subprocess
+
+    done = subprocess.run(["git", *arguments], capture_output=True, encoding="utf-8", errors="replace")
+    return done.returncode, done.stdout.strip(), done.stderr.strip()
+
+
+def is_main_checkout(folder):
+    return os.path.isdir(os.path.join(os.path.abspath(folder), ".git"))
+
+
+def shared_config_and_name(folder, git_folder):
+    code, common, said = git("-C", folder, "rev-parse", "--path-format=absolute", "--git-common-dir")
+    if code:
+        return None, None, "git could not read " + folder + " (" + said + ")"
+    name = os.path.relpath(os.path.realpath(git_folder), os.path.realpath(common))
+    if name.startswith(os.pardir):
+        return None, None, folder + " keeps its git folder outside its repository's"
+    return os.path.join(common, "config"), name, None
+
+
+def include_key(name):
+    return "includeIf.gitdir:./" + name + ".path"
+
+
+def hooks_folder_git_names(folder):
+    code, named, said = git("-C", folder, "rev-parse", "--path-format=absolute", "--git-path", "hooks")
+    return (None, said) if code else (named, None)
+
+
+def take_out_includes_of_trees_that_are_gone(shared):
+    code, listed, _ = git("config", "--file", shared, "-z", "--get-regexp", OWN_INCLUDES)
+    for entry in listed.split("\0") if code == 0 else []:
+        key, _, value = entry.partition("\n")
+        name = key[len("includeif.gitdir:./") : -len(".path")]
+        ours = value == name + "/" + HOOKS_CONFIG
+        if ours and not os.path.isdir(os.path.join(os.path.dirname(shared), name)):
+            code, _, said = git("config", "--file", shared, "--unset-all", include_key(name))
+            if code:
+                return said
+    return None
+
+
+def bind_git(folder, marker, undo):
+    git_folder = os.path.dirname(marker)
+    hooks = os.path.join(git_folder, HOOKS_FOLDER)
+    settings = os.path.join(git_folder, HOOKS_CONFIG)
+    shared, name, problem = shared_config_and_name(folder, git_folder)
+    if problem:
+        return problem
+    if not os.path.lexists(hooks):
+        undo.append(lambda: shutil.rmtree(hooks, ignore_errors=True))
+    write_hooks(hooks, marker)
+    if not os.path.lexists(settings):
+        undo.append(lambda: os.path.lexists(settings) and os.remove(settings))
+    code, _, said = git("config", "--file", settings, "core.hooksPath", hooks)
+    if code:
+        return "the run's config file could not be written (" + said + ")"
+    said = take_out_includes_of_trees_that_are_gone(shared)
+    key = include_key(name)
+    had = git("config", "--file", shared, "--get", key)[0] == 0
+    if not said:
+        code, _, said = git("config", "--file", shared, "--replace-all", key, name + "/" + HOOKS_CONFIG)
+    if said:
+        return "the repository's config could not be written (" + said + ")"
+    if not had:
+        undo.append(lambda: git("config", "--file", shared, "--unset-all", key))
+    named, said = hooks_folder_git_names(folder)
+    if not named or os.path.realpath(named) != os.path.realpath(hooks):
+        return "git names " + (named or said) + " as the hooks folder of " + folder + " and not the run's own, so it would refuse no push"
+    return None
+
+
 def set_marker(folder, text_file):
     marker = marker_for_tree(folder)
     if not marker:
         return fail(folder + " is no git work tree, so nothing was set")
-    if os.path.isdir(os.path.join(os.path.abspath(folder), ".git")):
+    if is_main_checkout(folder):
         return fail(folder + " is a main checkout and not a work tree of its own, so nothing was set")
     try:
         with open(text_file, encoding="utf-8") as handle:
@@ -612,6 +710,18 @@ def set_marker(folder, text_file):
                 "the guard is not installed in " + path + ", so the bounds would not hold and nothing was set: "
                 "run install.sh of the pod repository, with --config-dir for a second settings folder"
             )
+    undo = []
+    try:
+        problem = bind_git(folder, marker, undo)
+    except OSError as error:
+        problem = "`git` could not be started or a file of the run could not be written (" + str(error) + ")"
+    if problem:
+        try:
+            for step in reversed(undo):
+                step()
+        except OSError:
+            pass
+        return fail(problem + ", so nothing was set")
     with open(marker, "w", encoding="utf-8") as handle:
         handle.write(text)
     print(marker)
@@ -620,17 +730,43 @@ def set_marker(folder, text_file):
 
 def show_marker(folder):
     marker = marker_for_tree(folder)
-    if marker and os.path.isfile(marker):
-        print("bounded " + marker)
+    if not marker or not os.path.isfile(marker):
+        print("not bounded")
+        return 1
+    print("bounded " + marker)
+    hooks = os.path.join(os.path.dirname(marker), HOOKS_FOLDER)
+    try:
+        named, said = hooks_folder_git_names(folder)
+    except OSError as error:
+        named, said = None, "`git` could not be started (" + str(error) + ")"
+    if named and os.path.realpath(named) == os.path.realpath(hooks):
         return 0
-    print("not bounded")
+    why = "it names " + named + " as the hooks folder, and not the run's own" if named else said
+    print("git refuses no push here: " + why + ". Run `set` again.")
     return 1
 
 
 def clear_marker(folder):
     marker = marker_for_tree(folder)
-    if marker and os.path.isfile(marker):
-        os.remove(marker)
+    if not marker or is_main_checkout(folder):
+        return 0
+    git_folder = os.path.dirname(marker)
+    try:
+        shared, name, problem = shared_config_and_name(folder, git_folder)
+        if not problem and git("config", "--file", shared, "--get", include_key(name))[0] == 0:
+            code, _, said = git("config", "--file", shared, "--unset-all", include_key(name))
+            problem = (said or "git config exited " + str(code)) if code else None
+    except OSError as error:
+        problem = "`git` could not be started (" + str(error) + ")"
+    if problem:
+        return fail(
+            "the run's include could not be taken out of the repository's config (" + problem + "), "
+            "so " + folder + " is still bounded and nothing was removed"
+        )
+    for left in (MARKER_NAME, HOOKS_CONFIG):
+        if os.path.lexists(os.path.join(git_folder, left)):
+            os.remove(os.path.join(git_folder, left))
+    shutil.rmtree(os.path.join(git_folder, HOOKS_FOLDER), ignore_errors=True)
     return 0
 
 

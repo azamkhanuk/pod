@@ -1,0 +1,256 @@
+import os
+import subprocess
+import unittest
+
+from helpers import (
+    STANDING_TEXT,
+    add_hook_entries,
+    blob,
+    bounded_tree,
+    environment,
+    git_folder_of,
+    make_remote,
+    make_work_tree,
+    remote_refs,
+    run_git,
+    run_program,
+    scratch,
+)
+
+INCLUDE_KEY = "includeIf.gitdir:./worktrees/side.path"
+
+
+def bounded_tree_with_a_remote(test):
+    home, main, side = bounded_tree(test)
+    return home, main, side, make_remote(home, main)
+
+
+def unbounded_tree(test):
+    home = scratch(test)
+    main, side = make_work_tree(home)
+    add_hook_entries(home)
+    text = home / "standing.md"
+    text.write_text(STANDING_TEXT)
+    return home, main, side, text
+
+
+def set_bounds(home, side, text, extra=None):
+    return run_program(home, ["set", "--worktree", str(side), "--text-file", str(text)], extra=extra)
+
+
+def left_by_set(main):
+    folder = git_folder_of(main)
+    return sorted(name for name in os.listdir(folder) if name.startswith("pod-"))
+
+
+def shared_config(main):
+    return (main / ".git" / "config").read_bytes()
+
+
+class GitRefusesAPush(unittest.TestCase):
+    def test_git_refuses_a_push_from_a_bounded_work_tree_in_each_form_and_the_remote_holds_nothing_new(self):
+        home, main, side, remote = bounded_tree_with_a_remote(self)
+        kept = blob(home, main, "kept\n")
+        self.assertEqual(run_git(home, main, "push", "-q", "origin", kept + ":refs/tags/kept").returncode, 0)
+        new = blob(home, side, "new\n")
+        run_git(home, side, "tag", "local", new)
+        inner = side / "inner"
+        inner.mkdir()
+        target = new + ":refs/tags/new"
+        exec_path = run_git(home, side, "--exec-path").stdout.strip()
+        forms = {
+            "plain": (["git", "push", "origin", target], side),
+            "from a folder inside": (["git", "push", "origin", target], inner),
+            "named from outside": (["git", "-C", str(side), "push", "origin", target], home),
+            "to the remote's address": (["git", "push", str(remote), target], side),
+            "every tag": (["git", "push", "--tags", "origin"], side),
+            "a mirror": (["git", "push", "--mirror", "origin"], side),
+            "a removal": (["git", "push", "origin", ":refs/tags/kept"], side),
+            "the push program by its path": ([os.path.join(exec_path, "git-push"), "origin", target], side),
+        }
+        for name, (command, folder) in forms.items():
+            with self.subTest(form=name):
+                result = subprocess.run(command, capture_output=True, text=True, cwd=str(folder), env=environment(home))
+                self.assertEqual(result.returncode, 1, result.stderr)
+                self.assertIn("a push does not leave this machine in a pod run", result.stderr)
+                self.assertIn(str(git_folder_of(main) / "pod-bounds.md"), result.stderr)
+                self.assertIn("Only the owner lifts these bounds", result.stderr)
+                self.assertEqual(remote_refs(home, remote), ["refs/tags/kept"])
+
+    def test_the_main_checkout_of_a_bounded_work_tree_still_pushes(self):
+        home, main, side, remote = bounded_tree_with_a_remote(self)
+        new = blob(home, main, "new\n")
+        result = run_git(home, main, "push", "-q", "origin", new + ":refs/tags/new")
+        self.assertEqual(result.returncode, 0, result.stderr)
+        self.assertEqual(remote_refs(home, remote), ["refs/tags/new"])
+
+    def test_after_clear_a_push_goes_through_and_the_shared_config_is_what_it_was(self):
+        home, main, side, text = unbounded_tree(self)
+        remote = make_remote(home, main)
+        before = shared_config(main)
+        self.assertEqual(set_bounds(home, side, text).returncode, 0)
+        self.assertNotEqual(shared_config(main), before)
+        cleared = run_program(home, ["clear", "--worktree", str(side)])
+        self.assertEqual(cleared.returncode, 0, cleared.stderr)
+        self.assertEqual(shared_config(main), before)
+        self.assertEqual(left_by_set(main), [])
+        new = blob(home, side, "new\n")
+        result = run_git(home, side, "push", "-q", "origin", new + ":refs/tags/new")
+        self.assertEqual(result.returncode, 0, result.stderr)
+        self.assertEqual(remote_refs(home, remote), ["refs/tags/new"])
+
+    def test_set_leaves_its_hooks_folder_and_its_config_file_beside_the_marker(self):
+        home, main, side = bounded_tree(self)
+        self.assertEqual(left_by_set(main), ["pod-bounds.gitconfig", "pod-bounds.md", "pod-hooks"])
+        hooks = git_folder_of(main) / "pod-hooks"
+        config = git_folder_of(main) / "pod-bounds.gitconfig"
+        named = run_git(home, main, "config", "--file", str(config), "--get", "core.hooksPath")
+        self.assertEqual(named.stdout.strip(), str(hooks))
+        self.assertTrue(os.access(hooks / "pre-push", os.X_OK))
+        self.assertEqual(run_git(home, main, "config", "--get", INCLUDE_KEY).stdout.strip(), "worktrees/side/pod-bounds.gitconfig")
+
+    def test_a_second_set_leaves_one_include(self):
+        home, main, side = bounded_tree(self)
+        first = shared_config(main)
+        text = home / "later.md"
+        text.write_text("Later words.\n")
+        self.assertEqual(set_bounds(home, side, text).returncode, 0)
+        self.assertEqual(shared_config(main), first)
+        self.assertEqual(run_git(home, main, "config", "--get-all", INCLUDE_KEY).stdout.split(), ["worktrees/side/pod-bounds.gitconfig"])
+
+    def test_set_takes_out_an_include_of_its_own_whose_work_tree_is_gone_and_leaves_every_other(self):
+        home, main, side, text = unbounded_tree(self)
+        config = str(main / ".git" / "config")
+        gone = "includeIf.gitdir:./worktrees/gone.path"
+        theirs = "includeIf.gitdir:./worktrees/theirs.path"
+        elsewhere = "includeIf.gitdir:/somewhere/else.path"
+        run_git(home, main, "config", "--file", config, gone, "worktrees/gone/pod-bounds.gitconfig")
+        run_git(home, main, "config", "--file", config, theirs, "worktrees/theirs/another.gitconfig")
+        run_git(home, main, "config", "--file", config, elsewhere, "/somewhere/else.gitconfig")
+        self.assertEqual(set_bounds(home, side, text).returncode, 0)
+        self.assertEqual(run_git(home, main, "config", "--file", config, "--get", gone).returncode, 1)
+        self.assertEqual(run_git(home, main, "config", "--file", config, "--get", theirs).returncode, 0)
+        self.assertEqual(run_git(home, main, "config", "--file", config, "--get", elsewhere).returncode, 0)
+        self.assertEqual(run_git(home, main, "config", "--file", config, "--get", INCLUDE_KEY).returncode, 0)
+
+
+class WhereSetRefuses(unittest.TestCase):
+    def assert_nothing_is_left(self, main, before):
+        self.assertEqual(left_by_set(main), [])
+        self.assertEqual(shared_config(main), before)
+
+    def test_set_leaves_nothing_where_the_text_holds_no_words_or_the_hook_entries_are_missing(self):
+        home, main, side, text = unbounded_tree(self)
+        before = shared_config(main)
+        empty = home / "empty.md"
+        empty.write_text(" \n")
+        self.assertEqual(set_bounds(home, side, empty).returncode, 1)
+        self.assert_nothing_is_left(main, before)
+        (home / ".claude" / "settings.json").write_text("{}\n")
+        self.assertEqual(set_bounds(home, side, text).returncode, 1)
+        self.assert_nothing_is_left(main, before)
+
+    def test_set_leaves_nothing_where_git_cannot_be_started(self):
+        home, main, side, text = unbounded_tree(self)
+        before = shared_config(main)
+        nothing = home / "no-programs"
+        nothing.mkdir()
+        result = set_bounds(home, side, text, extra={"PATH": str(nothing)})
+        self.assertEqual(result.returncode, 1)
+        self.assertIn("git", result.stderr)
+        self.assertIn("nothing was set", result.stderr)
+        self.assertNotIn("Traceback", result.stderr)
+        self.assert_nothing_is_left(main, before)
+
+    def test_set_leaves_nothing_where_another_program_holds_the_shared_config(self):
+        home, main, side, text = unbounded_tree(self)
+        before = shared_config(main)
+        lock = main / ".git" / "config.lock"
+        lock.write_text("")
+        result = set_bounds(home, side, text)
+        self.assertEqual(result.returncode, 1)
+        self.assertIn("config", result.stderr)
+        self.assertIn("nothing was set", result.stderr)
+        lock.unlink()
+        self.assert_nothing_is_left(main, before)
+
+    def test_set_leaves_nothing_where_the_work_trees_own_config_names_another_hooks_folder(self):
+        home, main, side, text = unbounded_tree(self)
+        run_git(home, main, "config", "extensions.worktreeConfig", "true")
+        run_git(home, side, "config", "--worktree", "core.hooksPath", str(home / "their-hooks"))
+        before = shared_config(main)
+        result = set_bounds(home, side, text)
+        self.assertEqual(result.returncode, 1)
+        self.assertIn(str(home / "their-hooks"), result.stderr)
+        self.assertIn("nothing was set", result.stderr)
+        self.assert_nothing_is_left(main, before)
+
+    def test_a_second_set_that_is_refused_leaves_the_bounds_the_first_one_set(self):
+        home, main, side = bounded_tree(self)
+        first = shared_config(main)
+        lock = main / ".git" / "config.lock"
+        lock.write_text("")
+        text = home / "later.md"
+        text.write_text("Later words.\n")
+        self.assertEqual(set_bounds(home, side, text).returncode, 1)
+        lock.unlink()
+        self.assertEqual(left_by_set(main), ["pod-bounds.gitconfig", "pod-bounds.md", "pod-hooks"])
+        self.assertEqual((git_folder_of(main) / "pod-bounds.md").read_text(), STANDING_TEXT)
+        self.assertEqual(shared_config(main), first)
+
+
+class ShowAndClear(unittest.TestCase):
+    def test_show_says_that_git_refuses_no_push_where_the_include_is_gone(self):
+        home, main, side = bounded_tree(self)
+        self.assertEqual(run_program(home, ["show", "--worktree", str(side)]).returncode, 0)
+        run_git(home, main, "config", "--unset-all", INCLUDE_KEY)
+        result = run_program(home, ["show", "--worktree", str(side)])
+        self.assertEqual(result.returncode, 1)
+        first, second = result.stdout.splitlines()
+        self.assertEqual(first, "bounded " + str(git_folder_of(main) / "pod-bounds.md"))
+        self.assertIn("git refuses no push", second)
+
+    def test_show_says_that_git_could_not_be_asked_where_it_cannot_be_started(self):
+        home, main, side = bounded_tree(self)
+        nothing = home / "no-programs"
+        nothing.mkdir()
+        result = run_program(home, ["show", "--worktree", str(side)], extra={"PATH": str(nothing)})
+        self.assertEqual(result.returncode, 1)
+        self.assertIn("git refuses no push", result.stdout.splitlines()[1])
+        self.assertNotIn("Traceback", result.stderr)
+
+    def test_show_says_not_bounded_after_clear(self):
+        home, main, side = bounded_tree(self)
+        run_program(home, ["clear", "--worktree", str(side)])
+        result = run_program(home, ["show", "--worktree", str(side)])
+        self.assertEqual((result.returncode, result.stdout.strip()), (1, "not bounded"))
+
+    def test_clear_is_quiet_where_nothing_is_set_though_the_shared_config_is_held(self):
+        home, main, side, text = unbounded_tree(self)
+        (main / ".git" / "config.lock").write_text("")
+        result = run_program(home, ["clear", "--worktree", str(side)])
+        self.assertEqual((result.returncode, result.stdout, result.stderr), (0, "", ""))
+
+    def test_clear_removes_nothing_where_the_include_cannot_be_taken_out(self):
+        home, main, side = bounded_tree(self)
+        cases = {
+            "the shared config is held": {},
+            "git cannot be started": {"PATH": str(home)},
+        }
+        lock = main / ".git" / "config.lock"
+        for name, extra in cases.items():
+            with self.subTest(case=name):
+                if not extra:
+                    lock.write_text("")
+                result = run_program(home, ["clear", "--worktree", str(side)], extra=extra)
+                if lock.exists():
+                    lock.unlink()
+                self.assertEqual(result.returncode, 1)
+                self.assertIn("still bounded", result.stderr)
+                self.assertNotIn("Traceback", result.stderr)
+                self.assertEqual(left_by_set(main), ["pod-bounds.gitconfig", "pod-bounds.md", "pod-hooks"])
+                self.assertEqual(run_git(home, main, "config", "--get", INCLUDE_KEY).returncode, 0)
+
+
+if __name__ == "__main__":
+    unittest.main()

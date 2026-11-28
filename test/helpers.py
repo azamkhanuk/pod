@@ -60,6 +60,37 @@ def make_work_tree(root):
     return main, side
 
 
+def run_git(home, folder, *args, stdin=None, extra=None, cwd=None):
+    place = [] if cwd else ["-C", str(folder)]
+    return subprocess.run(
+        ["git", *place, *args],
+        capture_output=True,
+        text=True,
+        input=stdin,
+        cwd=str(cwd or home),
+        env=environment(home, extra),
+    )
+
+
+def make_remote(home, main):
+    remote = home / "remote.git"
+    subprocess.run(["git", "init", "-q", "--bare", str(remote)], check=True, env=environment(home))
+    subprocess.run(["git", "-C", str(main), "remote", "add", "origin", str(remote)], check=True, env=environment(home))
+    return remote
+
+
+def blob(home, folder, words):
+    return run_git(home, folder, "hash-object", "-w", "--stdin", stdin=words).stdout.strip()
+
+
+def remote_refs(home, remote):
+    return run_git(home, remote, "for-each-ref", "--format=%(refname)").stdout.split()
+
+
+def git_folder_of(main, name="side"):
+    return main / ".git" / "worktrees" / name
+
+
 def settings_file(home):
     return home / ".claude" / "settings.json"
 
