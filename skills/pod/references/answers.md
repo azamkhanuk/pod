@@ -1,6 +1,6 @@
 # Answering a worker in the owner's place
 
-A worker puts to you whatever its step would have put to the person. Each answer goes back as a file, with `orca orchestration reply` to the question's message id, and is written into the run note before anything else is done.
+A worker puts to you whatever its step would have put to the person. Each answer goes back as a file, with `orca orchestration reply` to the question's message id, and is written into the run note before anything else is done. A worker that asks for the standing text is sent the file you gave the bounds program, as it is: that is no question for the owner.
 
 ## 1. Look for the owner's ruling
 
@@ -34,13 +34,13 @@ A worker that asks for a yes to a push, a pull request or a post to a tracker, p
 
 ## 4. What goes to the owner
 
-These are never answered in the owner's place. Put each to the owner in this session, whole, saying which step asks, and end your turn. Send the worker nothing meanwhile: it is waiting, and a holding message would only wake it. When the owner has answered, send their words to the worker as a ruling.
+These are never answered in the owner's place. Put each to the owner in this session, whole, saying which step asks, and end your turn. Send the worker nothing meanwhile: it is waiting, and a holding message would only wake it. When the owner has answered, send their words to the worker as a ruling: as the reply to its question where that has had none, and otherwise with `orca orchestration send` to the worker, which reopens one that has closed.
 
 - Research's brief. Where the owner's words for the run say to take it as written, answer yes yourself, as a ruling in those words.
 - A question, or one number of several, that carries no recommended answer. Answer the other numbers, and say in the reply which one is with the owner.
 - A recommended answer that goes against a ruling, where the ruling does not itself settle the question.
 - A point a step puts under Needs a fix.
-- Each place a build stops: a slice or a fix that shows the spec or the design wrong, a check still red after its tries, a review finding at the last round. A build that has stopped says so in its first line, or names in its last line the ruling it waits for. The question it raises there is the owner's, with or without a recommended answer.
+- Each place a build stops: a slice or a fix that shows the spec or the design wrong, a check still red after its tries, a review finding at the last round. A build that has stopped says so in its first line, or names in its last line a ruling it waits for, on a choice or on a lesson, and one that says it is done and names such a ruling has stopped too. What it raises there is the owner's, with or without a recommended answer.
 - A code map headed with a second repository, before the build.
 - A worker's permission prompt, but for the one kind in part 5.
 - A worker that failed, or whose start failed.

@@ -40,12 +40,13 @@ Do these in order, and start no worker until each has passed. A stop here is one
 4. **A message from the worker.**
    - A question: answer it as `references/answers.md` has it.
    - A report that it is done: it holds the step's closing answer. Where that is cut short, read it whole with `orca orchestration worker-read`. A report of failure goes to the owner, and the run waits.
-   - A worker that stopped without reporting: read it with `orca orchestration worker-read`. Where its last words are a question or a closing answer, take them as one.
+   - A report that it is done while a question of that worker is still with the owner: it went on without the answer. Start nothing further, tell the owner what it chose, and wait for their answer to the question. Where the answer is what it chose, go on to 5. Where it is not, send the answer to the worker as a ruling and wait for its report.
+   - A worker that stopped without reporting: read it with `orca orchestration worker-read`. Where its last words are a question or a closing answer, take them as one. Where it is waiting for the answer to a question you already have, it has not stopped: send it nothing.
    - A worker waiting for permission: `references/answers.md`, part 5.
 5. **The closing answer.** Write the step into the run note. Then read the closing answer for what comes next.
    - Each point under Needs a fix goes to the owner first, whether or not something is recommended under it.
    - Each thing its last line says waits on the person goes to the owner too, but for two: a yes or no to a tracker brief is answered no, and a choice under Yours to decide that carries a recommended answer is taken on a standing yes.
-   - A build that stopped is the exception to that second thing. It has stopped where its first line says so, or its last line names a ruling it waits for, and the question it raises is then the owner's, whatever is recommended under it: no standing yes sets a build going again, or sends its spec or its design back to be changed.
+   - A build that has stopped is the exception to that second thing. It has stopped where its first line says so, or where its last line names a ruling it waits for, on a choice or on a lesson, and one that says it is done has stopped all the same where its last line names one. What it raises there is the owner's, whatever is recommended under it: no standing yes answers it, sets a build going again, or sends its spec or its design back to be changed. The run waits, and clears nothing. When the owner has ruled, send their words as part 4 of `references/answers.md` has it, wait for the worker's report, and read that closing answer from the top of 5.
    - The next step is the command its last line names after `Next:`. Where it names two, such as implement, or design first, take the one the closing answer recommends.
    - Where it names no step, the run ends.
 6. **Before a build.** Where the next step is implement, read the head of the item's code map. Where it is headed with a second repository, start no build: tell the owner, and wait.

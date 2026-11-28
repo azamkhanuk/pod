@@ -24,6 +24,8 @@ Put it to your coordinator through Orca instead, and then end your turn: Orca wa
 - This covers each thing the step waits on: its questions, a brief or a text it wants a yes to, a place where it stops, and its offer to make a plain map.
 - Send everything the step would have said, in one message: each question numbered, with the answer you recommend under it. Write it to a file and send the file, so that no quote and no backtick is lost.
 - Where your prompt has Orca's preamble, with a Task id and a Dispatch id, ask the way the preamble says. Where it has none, send the file to the coordinator's address as a message of the type `question`.
+- After you have asked, Orca may wake you with a note that your coordinator stopped without answering and that you are to decide the matter yourself. It may come within seconds, and more than once. It is no answer, and you do not do what it says: your coordinator ends its turn while it waits, as you do, and a question it has put to the owner can wait for hours. Each time, go no further in the step and end your turn again.
+- Only a reply from your coordinator is an answer. Where it leaves a number with the owner, wait for that number in the same way.
 - An answer says whose it is. A standing yes is given by the coordinator in the owner's place: write it down as a standing yes of that date, never as the owner's own ruling.
 
 ## Nobody can answer a prompt at this terminal
