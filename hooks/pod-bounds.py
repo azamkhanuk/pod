@@ -38,7 +38,10 @@ GH_READS = {"view", "list", "status", "diff", "checks"}
 GH_API_VALUE_FLAGS = {"-H", "--header", "-q", "--jq", "-t", "--template", "-p", "--preview", "--cache", "--hostname"}
 GH_API_PLAIN_FLAGS = {"-i", "--include", "--paginate", "--slurp", "--silent", "--verbose"}
 READ_VERBS = {"view", "show", "list", "search", "query"}
-WRITING_WORDS = {"create", "add", "edit", "update", "transition", "merge", "delete", "push"}
+WRITING_WORDS = {
+    "create", "add", "edit", "update", "transition", "merge", "delete", "push",
+    "save", "send", "post", "comment", "submit", "reply",
+}
 LOCATORS = (["command", "-v"], ["which"], ["type", "-P"], ["type", "-p"])
 
 PUSH_REFUSED = (
@@ -394,8 +397,8 @@ def refusal_of_text(text):
 
 
 def tool_writes(tool):
-    words = NAME_WORDS.findall(tool.rsplit("__", 1)[-1])
-    return bool(words) and words[0].lower() in WRITING_WORDS
+    words = [word.lower() for word in NAME_WORDS.findall(tool.rsplit("__", 1)[-1])]
+    return bool(words) and (words[0] in WRITING_WORDS or words[-1] == "write")
 
 
 def deny(marker, why):

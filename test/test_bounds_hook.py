@@ -218,6 +218,15 @@ REFUSED_TOOLS = [
     "mcp__github__delete_branch",
     "mcp__github__push_files",
     "mcp__tracker__CREATE_ISSUE",
+    "mcp__github__issue_write",
+    "mcp__github__pullRequestReviewWrite",
+    "mcp__linear__save_issue",
+    "mcp__tracker__SAVE_ISSUE",
+    "mcp__slack__send_message",
+    "mcp__forum__post_message",
+    "mcp__github__comment_on_issue",
+    "mcp__github__submit_review",
+    "mcp__forum__replyToThread",
 ]
 
 ALLOWED_TOOLS = [
@@ -227,6 +236,11 @@ ALLOWED_TOOLS = [
     "mcp__github__list_issues",
     "mcp__places__address_lookup",
     "mcp__github__updates_feed",
+    "mcp__github__get_issue_comments",
+    "mcp__forum__list_posts",
+    "mcp__mail__search_sent",
+    "mcp__docs__read_writeup",
+    "mcp__forum__get_replies",
 ]
 
 
