@@ -11,6 +11,7 @@ python=${POD_PYTHON:-/usr/bin/python3}
 program="$repo/hooks/pod-bounds.py"
 check=0
 failed=0
+program_missing=0
 folders="$HOME/.claude"
 
 while [ $# -gt 0 ]; do
@@ -18,6 +19,10 @@ while [ $# -gt 0 ]; do
     --check) check=1 ;;
     --config-dir)
       [ $# -ge 2 ] || usage
+      if [ -z "$2" ]; then
+        echo "--config-dir was given no folder"
+        exit 1
+      fi
       folders="$folders
 $2"
       shift
@@ -70,6 +75,7 @@ copy() {
   elif [ -d "$place" ] && [ ! -L "$place" ]; then
     echo "in the way $place"
     failed=1
+    program_missing=1
   elif [ "$check" -eq 1 ]; then
     if [ -e "$place" ] || [ -L "$place" ]; then
       echo "differs $place"
@@ -104,6 +110,8 @@ for folder in $folders; do
   if [ "$folder" != "$HOME/.claude" ] && [ ! -d "$folder" ]; then
     echo "no such folder $folder"
     failed=1
+  elif [ "$program_missing" -eq 1 ] && [ "$action" = add ]; then
+    echo "no hook entries added to $folder/settings.json, which would name a program that is not there"
   else
     "$python" -I "$program" hook-entry "$action" --settings "$folder/settings.json" || failed=1
   fi

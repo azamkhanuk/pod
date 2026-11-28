@@ -181,6 +181,68 @@ class Install(unittest.TestCase):
         checked = run_install(home, ["--check", "--config-dir", str(other)])
         self.assertEqual(checked.returncode, 0)
 
+    def test_a_second_settings_folder_given_as_an_empty_word_is_named_and_nothing_is_made(self):
+        home = scratch(self)
+        result = run_install(home, ["--config-dir", ""])
+        self.assertEqual(result.returncode, 1)
+        self.assertIn("--config-dir", result.stdout)
+        self.assertEqual(os.listdir(home), [])
+
+    def test_something_in_the_way_at_the_programs_place_is_named_and_no_hook_entry_is_added(self):
+        home = scratch(self)
+        other = home / "other profile"
+        other.mkdir()
+        in_the_way = home / PROGRAM_PLACE
+        in_the_way.mkdir(parents=True)
+        result = run_install(home, ["--config-dir", str(other)])
+        self.assertEqual(result.returncode, 1)
+        self.assertIn("in the way " + str(in_the_way), result.stdout)
+        self.assertFalse(settings_file(home).exists())
+        self.assertFalse((other / "settings.json").exists())
+        self.assertNotEqual(result.stdout.splitlines()[-1], "All good.")
+
+    def test_a_copy_that_fails_leaves_the_older_copy_whole_and_adds_no_hook_entry(self):
+        home = scratch(self)
+        installed = home / PROGRAM_PLACE
+        installed.parent.mkdir(parents=True)
+        installed.write_text("an older copy\n")
+        installed.parent.chmod(0o555)
+        self.addCleanup(installed.parent.chmod, 0o755)
+        result = run_install(home)
+        self.assertEqual(result.returncode, 1)
+        self.assertIn("pod-bounds.py", result.stderr)
+        self.assertEqual(installed.read_text(), "an older copy\n")
+        self.assertFalse(settings_file(home).exists())
+
+    def test_the_program_is_put_in_place_by_a_rename_and_never_written_over(self):
+        home = scratch(self)
+        run_install(home)
+        installed = home / PROGRAM_PLACE
+        with open(installed, "w") as older:
+            older.write("an older copy\n")
+        before = os.stat(installed).st_ino
+        result = run_install(home)
+        self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
+        self.assertEqual(installed.read_bytes(), PROGRAM_SOURCE.read_bytes())
+        self.assertNotEqual(os.stat(installed).st_ino, before)
+        self.assertEqual(sorted(os.listdir(installed.parent)), ["pod-bounds.py"])
+
+    def test_a_checkout_that_lacks_the_skills_file_is_named_and_nothing_is_made(self):
+        home = scratch(self)
+        partial = home / "checkout"
+        (partial / "hooks").mkdir(parents=True)
+        shutil.copy(REPO / "install.sh", partial / "install.sh")
+        shutil.copy(PROGRAM_SOURCE, partial / "hooks" / "pod-bounds.py")
+        result = subprocess.run(
+            ["/bin/sh", str(partial / "install.sh")],
+            capture_output=True,
+            text=True,
+            env={"PATH": os.environ["PATH"], "HOME": str(home)},
+        )
+        self.assertEqual(result.returncode, 1)
+        self.assertEqual(result.stdout.strip(), "missing " + str(partial / "skills" / "pod" / "SKILL.md"))
+        self.assertEqual(os.listdir(home), ["checkout"])
+
     def test_a_flag_it_does_not_know_is_a_usage_error(self):
         home = scratch(self)
         result = run_install(home, ["--force"])
