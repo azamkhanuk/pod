@@ -476,6 +476,7 @@ def answer_hook(raw):
         return 0
     if not marker:
         return 0
+    not_put_back = put_back(marker)
     if payload is None:
         deny(marker, "the hook could not read the tool call, so it fails closed")
         return 0
@@ -491,7 +492,7 @@ def answer_hook(raw):
     if event != "PreToolUse":
         return 0
     try:
-        why = refusal_of_call(payload)
+        why = not_put_back or refusal_of_call(payload)
     except Exception:
         why = "the guard could not read this call, so it fails closed"
     if why:
@@ -628,17 +629,41 @@ def push_hook_text(marker):
 
 
 def write_hook(path, text):
-    with open(path + ".new", "w", encoding="utf-8") as handle:
-        handle.write(text)
-    os.chmod(path + ".new", 0o755)
-    os.replace(path + ".new", path)
+    try:
+        with open(path + ".new", "w", encoding="utf-8") as handle:
+            handle.write(text)
+        os.chmod(path + ".new", 0o755)
+        os.replace(path + ".new", path)
+    finally:
+        if os.path.lexists(path + ".new"):
+            os.remove(path + ".new")
 
 
-def write_hooks(hooks, marker, others=()):
+def write_hooks(hooks, marker, others=(), only_missing=False):
     os.makedirs(hooks, exist_ok=True)
     write_hook(os.path.join(hooks, PUSH_HOOK), push_hook_text(marker))
     for name in set(GIT_HOOK_NAMES).union(others) - {PUSH_HOOK}:
-        write_hook(os.path.join(hooks, name), PASS_THROUGH.format(own=shell_quoted(hooks)))
+        if not (only_missing and os.path.lexists(os.path.join(hooks, name))):
+            write_hook(os.path.join(hooks, name), PASS_THROUGH.format(own=shell_quoted(hooks)))
+
+
+def put_back(marker):
+    git_folder = os.path.dirname(marker)
+    if not os.path.isfile(os.path.join(git_folder, HOOKS_CONFIG)):
+        return None
+    hooks = os.path.join(git_folder, HOOKS_FOLDER)
+    push_hook = os.path.join(hooks, PUSH_HOOK)
+    try:
+        with open(push_hook, encoding="utf-8") as handle:
+            if handle.read() == push_hook_text(marker) and os.access(push_hook, os.X_OK):
+                return None
+    except (OSError, ValueError):
+        pass
+    try:
+        write_hooks(hooks, marker, only_missing=True)
+    except OSError as problem:
+        return "the push hook could not be put back (" + str(problem) + "), so the guard fails closed"
+    return None
 
 
 def hooks_of_the_repository(folder, hooks, common):
