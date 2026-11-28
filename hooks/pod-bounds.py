@@ -48,6 +48,8 @@ SUBCOMMAND_WORD = re.compile(r"^[a-z][a-z0-9-]*$")
 ASSIGNMENT = re.compile(r"^[A-Za-z_][A-Za-z0-9_]*\+?=")
 OPERATOR = re.compile(r"^[^A-Za-z0-9$]*=[^A-Za-z0-9$]*$")
 PLAIN_NAME = re.compile(r"^[A-Za-z0-9._/-]+$")
+LONG_SIGN = re.compile(r"&?>&?[|!]?")
+HOLDS_A_LONG_SIGN = re.compile(r"&>|>&?!|>&\|")
 NAME_WORDS = re.compile(r"[A-Z]+(?![a-z])|[A-Z]?[a-z]+|\d+")
 LIST_MARKS = str.maketrans({"[": " ", "]": " ", ",": " "})
 
@@ -159,14 +161,14 @@ def located_program(command):
     return None
 
 
-def located_in(quoted):
+def located_in(quoted, long_signs):
     if quoted.startswith("$(") and quoted.endswith(")"):
         body = quoted[2:-1]
     elif len(quoted) > 1 and quoted[0] == quoted[-1] == "`":
         body = quoted[1:-1]
     else:
         return None
-    found, _ = commands_in(body, locate=False)
+    found, _ = commands_in(body, locate=False, long_signs=long_signs)
     return located_program(found[0]) if len(found) == 1 else None
 
 
@@ -210,7 +212,7 @@ def substitution_end(text, index):
     return None
 
 
-def commands_in(text, locate=True, heads=True):
+def commands_in(text, locate=True, heads=True, long_signs=False):
     found, quoted = [], []
     stack = []
     word = None
@@ -290,7 +292,7 @@ def commands_in(text, locate=True, heads=True):
                 inner.append(text[end:close])
                 end = close
             body = "".join(inner)
-            add((locate and located_in(body)) or body)
+            add((locate and located_in(body, long_signs)) or body)
             quoted.append(body)
             index = end + 1
         elif char == "(" or (char == "$" and following == "("):
@@ -319,12 +321,15 @@ def commands_in(text, locate=True, heads=True):
                 heads, target_due = True, False
                 words, word = fresh(), None
             index += 1
-        elif char in "<>":
+        elif char in "<>" or (long_signs and char + following == "&>"):
             if word is not None and "".join(word).isdigit():
                 redirection(len(words))
             close_word()
             target_due = True
-            index += 2 if following in ("&", "|") else 1
+            if long_signs and char != "<":
+                index = LONG_SIGN.match(text, index).end()
+            else:
+                index += 2 if following in ("&", "|") else 1
         elif char in " \t" or (char == "\n" and stack):
             close_word()
             index += 1
@@ -461,7 +466,10 @@ def refusal_of_words(command):
 
 
 def refusal_of_commands(text, depth, heads):
-    commands, quoted = commands_in(text.translate(LIST_MARKS), heads=heads)
+    text = text.translate(LIST_MARKS)
+    commands, quoted = commands_in(text, heads=heads)
+    if HOLDS_A_LONG_SIGN.search(text):
+        commands += commands_in(text, heads=heads, long_signs=True)[0]
     for words in commands:
         why = refusal_of_words(words)
         if why:
@@ -817,6 +825,7 @@ def rewrite(path, change):
         handle = os.open(lock, os.O_WRONLY | os.O_CREAT | os.O_EXCL, 0o666)
     except FileExistsError:
         return None, None, "another program holds it, since " + lock + " is there"
+    held = True
     try:
         with os.fdopen(handle, "wb") as stream:
             with open(path, "rb") as now:
@@ -826,8 +835,9 @@ def rewrite(path, change):
         if after != before:
             shutil.copymode(path, lock)
             os.replace(lock, path)
+            held = False
     finally:
-        if os.path.lexists(lock):
+        if held:
             os.remove(lock)
     return before, after, None
 

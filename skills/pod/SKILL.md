@@ -65,7 +65,7 @@ When the last step has closed:
 4. **The work tree.** Remove it with `orca worktree rm`, by its `id`, with no flag that forces the removal and none that deletes the branch. The branch and its commits stay.
 5. **The run note.** Write what was cleared, and what was not and why.
 
-Where step 1 leaves the work tree, release the workers all the same, pass over steps 3 and 4, and write the run note: the work tree stays, bounded, and git refuses a push from it. Say so in your last message under Needs a fix, with what is in the work tree and the command that lifts the bounds, as for a run that waits. Where step 3 leaves it, pass over step 4 and give what `clear` printed, which says whether the work tree is still bounded.
+Where step 1 leaves the work tree, release the workers all the same, pass over steps 3 and 4, and write the run note: the work tree stays, bounded, and git refuses a push from it. Where step 3 leaves it, pass over step 4 and write the run note: what `clear` printed says whether the work tree is still bounded. In both, say so in your last message under Needs a fix, with what is in the work tree or what `clear` printed, and with the command that lifts the bounds, as for a run that waits.
 
 Then close in this shape, where a line in angle brackets is given once for each there is and left out where there is none:
 

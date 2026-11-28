@@ -171,6 +171,23 @@ REFUSED_COMMANDS = [
     "sudo gh completion -s zsh",
     "sudo gh licenses add x",
     "sudo gh preview run x",
+    "gh pr &>/dev/null create --fill",
+    "gh api repos/o/r/issues/3/comments &>/dev/null -f body=x",
+    "git &>/dev/null push --no-verify",
+    "git &>>out.log -C . push",
+    "gh pr >&| out create --fill",
+    "git >&|out -C . push",
+    "git >! out -C . push --no-verify",
+    "git >>! out -C . push",
+    "git >&! out -C . push",
+    "git &>! out -C . push",
+    "git &>| out -C . push",
+    "git >! -C . push --no-verify",
+    "x &>out gh my-extension create y",
+    "$(command -v gh 2>! /dev/null) pr create",
+    '"$(command -v gh 2>! /dev/null)" pr create',
+    "gh $@= my-extension create x",
+    "gh =$@ my-extension create x",
 ]
 
 REFUSED_CODE = [
@@ -322,6 +339,15 @@ ALLOWED_COMMANDS = [
     "gh 2>/dev/null pr view 5",
     "gh api repos/o/r/pulls > pulls.json",
     "> `mktemp` gh my-extension list",
+    "gh pr view 5 &>/dev/null",
+    "gh --version &>/dev/null",
+    "command -v gh &>/dev/null && gh pr list",
+    "git status &>> build.log",
+    "npm test &>gh.log",
+    "gh pr list >! out.txt",
+    "gh pr list >&| out.txt",
+    "gh my-extension list &>/dev/null",
+    "gh pr list < /dev/null &>out.txt",
 ]
 
 REFUSED_TOOLS = [

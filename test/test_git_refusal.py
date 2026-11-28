@@ -410,6 +410,17 @@ class ShowAndClear(unittest.TestCase):
         self.assertEqual(shown.returncode, 1)
         self.assertIn("git refuses no push", shown.stdout)
 
+    def test_clear_removes_a_hooks_folder_that_is_a_link_and_leaves_the_folder_it_leads_to(self):
+        home, main, side = bounded_tree(self)
+        hooks = git_folder_of(main) / "pod-hooks"
+        elsewhere = home / "hooks-elsewhere"
+        hooks.rename(elsewhere)
+        hooks.symlink_to(elsewhere)
+        result = run_program(home, ["clear", "--worktree", str(side)])
+        self.assertEqual((result.returncode, result.stdout, result.stderr), (0, "", ""))
+        self.assertEqual(left_by_set(main), [])
+        self.assertTrue((elsewhere / "pre-push").is_file())
+
     def test_clear_is_quiet_where_nothing_is_set_though_the_shared_config_is_held(self):
         home, main, side, text = unbounded_tree(self)
         (main / ".git" / "config.lock").write_text("")
