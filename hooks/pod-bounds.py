@@ -11,6 +11,27 @@ MARKER_NAME = "pod-bounds.md"
 HOOKS_FOLDER = "pod-hooks"
 HOOKS_CONFIG = "pod-bounds.gitconfig"
 OWN_INCLUDES = r"^includeif\.gitdir:\./.+\.path$"
+PUSH_HOOK = "pre-push"
+GIT_HOOK_NAMES = (
+    "applypatch-msg", "pre-applypatch", "post-applypatch", "pre-commit", "pre-merge-commit", "prepare-commit-msg",
+    "commit-msg", "post-commit", "pre-rebase", "post-checkout", "post-merge", "pre-push", "pre-receive", "update",
+    "proc-receive", "post-receive", "post-update", "reference-transaction", "push-to-checkout", "pre-auto-gc",
+    "post-rewrite", "sendemail-validate", "fsmonitor-watchman", "p4-changelist", "p4-prepare-changelist",
+    "p4-post-changelist", "p4-pre-submit", "post-index-change",
+)
+PASS_THROUGH = """#!/bin/sh
+own={own}
+folder=
+while IFS= read -r path; do
+  [ "$path" = "$own" ] || folder=$path
+done <<POD
+$(git config --type=path --get-all core.hooksPath)
+POD
+[ -n "$folder" ] || folder=$(git rev-parse --git-common-dir)/hooks
+hook=$folder/${{0##*/}}
+[ -f "$hook" ] && [ -x "$hook" ] || exit 0
+exec "$hook" "$@"
+"""
 HOOK_COMMAND = '/usr/bin/python3 -I "$HOME/.claude/hooks/pod-bounds.py"'
 HOOK_MATCHERS = {
     "PreToolUse": "Bash|Monitor|REPL|mcp__.*",
@@ -613,9 +634,26 @@ def write_hook(path, text):
     os.replace(path + ".new", path)
 
 
-def write_hooks(hooks, marker):
+def write_hooks(hooks, marker, others=()):
     os.makedirs(hooks, exist_ok=True)
-    write_hook(os.path.join(hooks, "pre-push"), push_hook_text(marker))
+    write_hook(os.path.join(hooks, PUSH_HOOK), push_hook_text(marker))
+    for name in set(GIT_HOOK_NAMES).union(others) - {PUSH_HOOK}:
+        write_hook(os.path.join(hooks, name), PASS_THROUGH.format(own=shell_quoted(hooks)))
+
+
+def hooks_of_the_repository(folder, hooks, common):
+    code, listed, _ = git("-C", folder, "config", "--type=path", "--get-all", "core.hooksPath")
+    named = [path for path in listed.splitlines() if path and path != hooks] if code == 0 else []
+    theirs = os.path.join(os.path.abspath(folder), named[-1]) if named else os.path.join(common, "hooks")
+    try:
+        names = os.listdir(theirs)
+    except OSError:
+        return []
+    return [
+        name
+        for name in names
+        if not name.endswith(".sample") and os.path.isfile(os.path.join(theirs, name)) and os.access(os.path.join(theirs, name), os.X_OK)
+    ]
 
 
 def git(*arguments):
@@ -670,7 +708,7 @@ def bind_git(folder, marker, undo):
         return problem
     if not os.path.lexists(hooks):
         undo.append(lambda: shutil.rmtree(hooks, ignore_errors=True))
-    write_hooks(hooks, marker)
+    write_hooks(hooks, marker, hooks_of_the_repository(folder, hooks, os.path.dirname(shared)))
     if not os.path.lexists(settings):
         undo.append(lambda: os.path.lexists(settings) and os.remove(settings))
     code, _, said = git("config", "--file", settings, "core.hooksPath", hooks)
