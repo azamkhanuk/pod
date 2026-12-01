@@ -4,14 +4,20 @@ from helpers import REPO
 
 REFERENCES = REPO / "skills" / "pod" / "references"
 BLANKS = {
-    "worker.md": ["<name>", "<date>", "<coordinator>"],
+    "bounds.md": ["<name>", "<date>", "<run note>", "<skill folder>"],
     "step-task.md": [
         "<step>",
         "<name>",
         "<arguments>",
         "<date>",
+        "<marker>",
+        "<skill folder>",
+        "<instruction files>",
         "<plugin folder>",
+        "<command>",
+        "<checkout>",
         "<the owner's words>",
+        "<settled so far>",
         "<the last line of the step before>",
     ],
 }

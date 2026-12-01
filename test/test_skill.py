@@ -1,16 +1,15 @@
-import json
 import os
 import re
 import shutil
 import subprocess
 import unittest
+from pathlib import Path
 
 from helpers import PROGRAM, PYTHON, REPO, scratch
 
 SKILL = REPO / "skills" / "pod" / "SKILL.md"
 REFERENCES = SKILL.parent / "references"
 TEXTS = [SKILL] + sorted(REFERENCES.glob("*.md"))
-ORCA = shutil.which("orca") or "/Applications/Orca.app/Contents/Resources/bin/orca"
 CODE_SPAN = re.compile(r"`([^`\n]+)`")
 
 
@@ -62,6 +61,12 @@ class WhatTheTextsName(unittest.TestCase):
         named = set(re.findall(r"references/([a-z-]+\.md)", SKILL.read_text()))
         self.assertEqual(named, {path.name for path in REFERENCES.glob("*.md")})
 
+    def test_each_reference_file_another_reference_names_is_there(self):
+        for text in REFERENCES.glob("*.md"):
+            with self.subTest(text=text.name):
+                for named in re.findall(r"references/([a-z-]+\.md)", text.read_text()):
+                    self.assertTrue((REFERENCES / named).is_file(), named)
+
     def test_each_command_of_the_bounds_program_the_texts_name_is_one_it_has(self):
         named = set()
         for text in TEXTS:
@@ -72,15 +77,13 @@ class WhatTheTextsName(unittest.TestCase):
                 result = subprocess.run([PYTHON, "-I", str(PROGRAM), command, "--help"], capture_output=True, text=True)
                 self.assertEqual(result.returncode, 0, result.stderr)
 
-    @unittest.skipUnless(shutil.which(ORCA), "Orca's program is not on this machine")
-    def test_each_command_of_orca_the_texts_name_is_one_the_installed_orca_has(self):
-        named = commands_named("orca")
-        self.assertTrue(named)
-        for command in named:
-            with self.subTest(command=" ".join(command)):
-                result = subprocess.run([ORCA, *command, "--help"], capture_output=True, text=True)
-                self.assertNotIn("Unknown command", result.stdout + result.stderr)
-                self.assertEqual(result.returncode, 0)
+    @unittest.skipUnless(shutil.which("context-central"), "the plugin's command is not on the path")
+    def test_each_of_the_plugins_folders_the_texts_read_from_is_there(self):
+        plugin = Path(shutil.which("context-central")).resolve().parent.parent
+        for step in ("research", "prep", "design", "implement"):
+            with self.subTest(step=step):
+                self.assertTrue((plugin / "skills" / step / "SKILL.md").is_file())
+        self.assertTrue((plugin / "agents" / "reviewer.md").is_file())
 
     @unittest.skipUnless(shutil.which("context-central"), "the plugin's command is not on the path")
     def test_each_command_of_the_plugin_the_texts_name_is_one_it_lists(self):
@@ -103,12 +106,6 @@ class WhatThePluginPrints(unittest.TestCase):
         self.assertEqual(dry.returncode, 0, dry.stderr)
         self.assertIn("plain map", dry.stdout)
         self.assertEqual(os.listdir(folder), [])
-
-    @unittest.skipUnless(shutil.which(ORCA), "Orca's program is not on this machine")
-    def test_orcas_status_names_the_state_of_its_runtime(self):
-        result = subprocess.run([ORCA, "status", "--json"], capture_output=True, text=True)
-        self.assertEqual(result.returncode, 0, result.stderr)
-        self.assertIn("state", json.loads(result.stdout)["result"]["runtime"])
 
 
 if __name__ == "__main__":

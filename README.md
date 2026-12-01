@@ -1,11 +1,11 @@
 # pod
 
-A personal skill. `/pod` and one piece of work makes the session it is typed in the coordinator of a run: each step of context-central is done by a fresh worker that Orca starts, the coordinator answers a worker only where the owner's instructions give the answer, and the run ends at local commits and clears up after itself.
+A personal skill. `/pod` and one piece of work takes it from its ticket to finished local commits in the session it is typed in: each step of context-central is done by an agent of that session, in one work tree, the run settles what it can and asks only what would change the result, and nothing leaves the machine until the owner types `ship`. It can be typed at an estate's root or in any of its repositories.
 
 ## What is here
 
 - `skills/pod/`: the skill, in the open skill format.
-- `hooks/pod-bounds.py`: the program that holds a run's bounds. Claude Code calls it as a hook, and in a work tree that carries a run's marker it refuses a push, a write through `gh`, `acli` or `az`, and a tool of a server that writes. At a session's start it gives a worker in such a work tree its standing text. Called with words after its name, it sets, shows or clears a work tree's bounds: the marker, and a hooks folder of the run's own through which git itself refuses a push from that work tree.
+- `hooks/pod-bounds.py`: the program that holds a run's bounds. Claude Code calls it as a hook, and in a work tree that carries a run's marker it refuses a push, a write through `gh`, `acli` or `az`, and a tool of a server that writes. At a session's start in such a work tree, and after a compaction there, it gives the session the run's bounds. Called with words after its name, it sets, shows or clears a work tree's bounds: the marker, and a hooks folder of the run's own through which git itself refuses a push from that work tree.
 - `install.sh`: links the skill into place, copies the program beside the owner's other hooks and adds the hook entries.
 - `test/`: runs the two programs as processes.
 
