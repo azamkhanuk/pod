@@ -5,7 +5,7 @@ import subprocess
 import unittest
 from pathlib import Path
 
-from helpers import PROGRAM, PYTHON, REPO, scratch
+from helpers import PROGRAM, REPO, scratch
 
 SKILL = REPO / "skills" / "pod" / "SKILL.md"
 REFERENCES = SKILL.parent / "references"
@@ -74,7 +74,7 @@ class WhatTheTextsName(unittest.TestCase):
         self.assertTrue(named)
         for command in sorted(named):
             with self.subTest(command=command):
-                result = subprocess.run([PYTHON, "-I", str(PROGRAM), command, "--help"], capture_output=True, text=True)
+                result = subprocess.run([PROGRAM, command, "--help"], capture_output=True, text=True)
                 self.assertEqual(result.returncode, 0, result.stderr)
 
     @unittest.skipUnless(shutil.which("context-central"), "the plugin's command is not on the path")

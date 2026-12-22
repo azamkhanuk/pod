@@ -1,12 +1,18 @@
 import json
 import os
+import shutil
 import subprocess
 import tempfile
 from pathlib import Path
 
 REPO = Path(__file__).resolve().parent.parent
-PROGRAM = REPO / "hooks" / "pod-bounds.py"
 PYTHON = "/usr/bin/python3"
+TARGET = "aarch64-apple-darwin"
+BUILD = ["cargo", "build", "--quiet", "--locked", "--target", TARGET, "--target-dir", "target"]
+if "POD_BOUNDS_PROGRAM" not in os.environ:
+    subprocess.run(BUILD, cwd=REPO, check=True)
+BUILT = REPO / "target" / TARGET / "debug" / "pod-bounds"
+PROGRAM = Path(os.environ.get("POD_BOUNDS_PROGRAM", BUILT)).resolve()
 STANDING_TEXT = "The bounds of this run.\nMake local commits only.\n"
 
 
@@ -17,14 +23,14 @@ def scratch(test):
 
 
 def environment(home, extra=None):
-    env = {"PATH": os.environ["PATH"] + os.pathsep + str(REPO / "bin"), "HOME": str(home)}
+    env = {"PATH": os.environ["PATH"] + os.pathsep + str(PROGRAM.parent), "HOME": str(home)}
     env.update(extra or {})
     return env
 
 
 def run_program(home, args=(), stdin="", cwd=None, extra=None, timeout=60):
     result = subprocess.run(
-        [PYTHON, "-I", str(PROGRAM), *args],
+        [PROGRAM, *args],
         input=stdin if isinstance(stdin, bytes) else stdin.encode(),
         capture_output=True,
         cwd=str(cwd or home),
@@ -39,9 +45,9 @@ def run_program(home, args=(), stdin="", cwd=None, extra=None, timeout=60):
 def run_program_in_a_removed_folder(home, stdin, extra=None):
     gone = home / "removed-under-the-hook"
     gone.mkdir()
-    started_there = 'cd "$1" && rmdir "$1" && exec "$2" -I "$3"'
+    started_there = 'cd "$1" && rmdir "$1" && shift && exec "$@"'
     result = subprocess.run(
-        ["/bin/sh", "-c", started_there, "sh", str(gone), PYTHON, str(PROGRAM)],
+        ["/bin/sh", "-c", started_there, "sh", str(gone), PROGRAM],
         input=stdin.encode(),
         capture_output=True,
         cwd=str(home),
@@ -75,6 +81,15 @@ def run_git(home, folder, *args, stdin=None, extra=None, cwd=None):
         cwd=str(cwd or home),
         env=environment(home, extra),
     )
+
+
+def path_with_a_stand_in_git(home, script):
+    folder = home / "stand-in"
+    folder.mkdir()
+    stand_in = folder / "git"
+    stand_in.write_text("#!/bin/sh\n" + script + '\nexec "' + shutil.which("git") + '" "$@"\n')
+    stand_in.chmod(0o755)
+    return os.pathsep.join([str(folder), os.environ["PATH"], str(PROGRAM.parent)])
 
 
 def make_remote(home, main):
@@ -129,3 +144,7 @@ def decision(result):
     if not result.stdout.strip():
         return None
     return json.loads(result.stdout)["hookSpecificOutput"].get("permissionDecision")
+
+
+def reason(result):
+    return json.loads(result.stdout)["hookSpecificOutput"]["permissionDecisionReason"]

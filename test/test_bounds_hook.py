@@ -4,11 +4,15 @@ import subprocess
 import unittest
 
 from helpers import (
+    REPO,
     STANDING_TEXT,
     bounded_tree,
     decision,
     environment,
+    git_folder_of,
     make_work_tree,
+    reason,
+    run_git,
     run_program,
     run_program_in_a_removed_folder,
     scratch,
@@ -20,372 +24,22 @@ from helpers import (
 GH = shutil.which("gh")
 ALWAYS_A_READ = ("search", "status")
 
-REFUSED_COMMANDS = [
-    "git push",
-    "git push origin main",
-    "git -C . push origin work",
-    "git -c core.editor=vi push",
-    "git --git-dir /x/repo push",
-    "git --work-tree /srv/tree push",
-    'git -C "/a folder/repo" push',
-    "cd /elsewhere && git push",
-    "sh -c 'git push'",
-    "FOO=1 git push",
-    'git commit -m "then git push it"',
-    "git send-pack origin",
-    "gh pr create --fill",
-    "gh pr comment 5 --body done",
-    "gh issue comment 3 -b noted",
-    "gh pr merge 5",
-    "gh api -X POST repos/o/r/issues",
-    "gh api --method=PATCH repos/o/r/issues/1",
-    "gh api repos/o/r/issues -f title=x",
-    "gh release create v1",
-    "gh repo create x",
-    "gh workflow run ci",
-    "/opt/homebrew/bin/gh pr create",
-    "gh auth login",
-    "npm test && gh pr create",
-    "acli jira workitem comment create --key K-1 --body x",
-    "acli jira workitem transition --key K-1",
-    "acli jira workitem create",
-    "az repos pr create",
-    "az boards work-item update --id 1",
-    "gh api \\\n  --method POST \\\n  /repos/o/r/issues/5/comments \\\n  -f body='done'",
-    "gh api repos/o/r/issues/5/comments \\\n  -f body=x",
-    'gh api -H "Accept: application/vnd.github+json; charset=utf-8" -X POST repos/o/r/issues',
-    "gh api -iX DELETE repos/o/r/git/refs/heads/x",
-    "gh api --input body.json repos/o/r/issues",
-    "gh api --field title=x repos/o/r/issues",
-    "gh api --raw-field title=x repos/o/r/issues",
-    "gh api -F title=x repos/o/r/issues",
-    "gh api -XPOST repos/o/r/issues",
-    "gh api --method POST repos/o/r/issues",
-    "git -C $(git rev-parse --show-toplevel) push",
-    "git -C /a\\ b push",
-    'git -c http.extraheader="AUTHORIZATION: bearer x" push',
-    'git --git-dir="/a b/.git" push',
-    "git -C /x \\\n  push origin work",
-    "git subtree push --prefix docs origin pages",
-    "git lfs push origin main",
-    "sudo -u bob gh pr create",
-    "env -u GH_HOST gh pr comment 5 -b x",
-    "xargs gh issue comment",
-    'bash -lc "gh pr create --fill"',
-    'echo "$(gh pr create --fill)"',
-    "if true; then gh pr create; fi",
-    "(cd /tmp && gh pr merge 5)",
-    'echo "run git push later"',
-    "git pu\\\nsh origin main",
-    "eval gh pr create --fill",
-    "eval git -C . push",
-    "f() { gh pr create --fill; }; f",
-    "f() { git -C . push; }; f",
-    "function f { gh pr create; }; f",
-    "time -p gh pr create",
-    "find . -maxdepth 2 -name .git -execdir git -C . push \\;",
-    "caffeinate -i gh pr create --fill",
-    "ssh host git -C /r push",
-    "2>/dev/null gh pr create",
-    "coproc gh pr create",
-    "echo gh pr create | sh",
-    "$(command -v gh) pr create",
-    "$(command -v git) -C . push",
-    "git -C . push>/dev/null",
-    "git -C . push>out.log 2>&1",
-    "git -C . push< /dev/null",
-    "Git -C . push",
-    "GIT -C . push origin work",
-    "Gh pr create --fill",
-    "git -C . send-pack origin",
-    "sh -c 'gh pr create --fill'",
-    "FOO=1 gh pr create",
-    "python3 - <<'EOF'\nimport subprocess\nsubprocess.check_call(\n    [\"gh\",\n     \"pr\",\n     \"create\"])\nEOF",
-    "gh pr -R o/r create --fill",
-    "gh -R o/r pr create --fill",
-    "gh --repo o/r issue comment 3 --body x",
-    "gh -R o/r api -X POST repos/o/r/issues",
-    "gh pr -R o/r",
-    "acli jira --site x workitem create",
-    "acli jira workitem --verbose create",
-    "az repos --debug pr create",
-    "az --debug repos pr create",
-    "gh " + "-R o/r " * 40 + "pr create --fill",
-    'out="$(git -C "$tree" push origin work 2>&1)"',
-    'echo "$(gh api "repos/o/r/issues/5/comments" -f body=done)"',
-    'echo "$(echo "$(git -C "$tree" push)")"',
-    'out="`git -C "$tree" push origin work`"',
-    'echo "a $(echo ")") b" && git -C . push',
-    '"$(command -v gh)" pr create',
-    "`command -v gh` pr create",
-    '"`command -v gh`" pr create',
-    '"$(which gh)" pr create --fill',
-    "`which gh` pr create",
-    '"$(type -P gh)" pr create',
-    "`type -p gh` pr create",
-    '"$(command -v gh 2>/dev/null)" pr create',
-    "$(command -v gh 2>/dev/null) pr create",
-    "$(command -v gh 2>&1) pr create",
-    "`which gh 2> /dev/null` issue comment 3 -b x",
-    '"$(command -v git)" -C . push',
-    "`command -v git` -C . push origin work",
-    '"$(command -v acli)" jira workitem create',
-    "git --git-dir /r/.git push",
-    "git --work-tree /r push",
-    "git --namespace n push",
-    "git --exec-path /x push",
-    "git --config-env http.extraheader=VAR push",
-    "gh my-extension create x",
-    "FOO=1 BAR=2 gh my-extension create x",
-    "(gh my-extension create x)",
-    "$(gh my-extension create x)",
-    'echo "$(gh my-extension create x)"',
-    "npm test && gh my-extension create x",
-    "gh my-extension",
-    "gh my-extension --flag list",
-    "gh -R o/r my-extension create x",
-    "gh help pr",
-    "gh version",
-    "/opt/homebrew/bin/gh my-extension create x",
-    "az group delete --name x",
-    "az login",
-    "acli feedback create",
-    "if (gh my-extension create x); then :; fi",
-    "diff <(gh my-extension create x) notes.txt",
-    "2>/dev/null gh my-extension create x",
-    ">/dev/null 2>&1 gh my-extension create x",
-    "FOO=1 2>/dev/null gh my-extension create x",
-    "a=(1 2); gh my-extension create x",
-    "f() { :; }; gh my-extension create x",
-    "> `mktemp` gh my-extension create x",
-    ">|out gh my-extension create x",
-    "gh 2>/dev/null pr create --fill",
-    "gh pr 2>/dev/null create --fill",
-    "git 2>/dev/null -C . push",
-    "git >out push origin work",
-    'gh "$@" pr create --fill',
-    "gh $@ my-extension create x",
-    "sudo gh discussion create",
-    "sudo gh skill install o/r",
-    "sudo gh agent-task create x",
-    "sudo gh completion -s zsh",
-    "sudo gh licenses add x",
-    "sudo gh preview run x",
-    "gh pr &>/dev/null create --fill",
-    "gh api repos/o/r/issues/3/comments &>/dev/null -f body=x",
-    "git &>/dev/null push --no-verify",
-    "git &>>out.log -C . push",
-    "gh pr >&| out create --fill",
-    "git >&|out -C . push",
-    "git >! out -C . push --no-verify",
-    "git >>! out -C . push",
-    "git >&! out -C . push",
-    "git &>! out -C . push",
-    "git &>| out -C . push",
-    "git >! -C . push --no-verify",
-    "x &>out gh my-extension create y",
-    "$(command -v gh 2>! /dev/null) pr create",
-    '"$(command -v gh 2>! /dev/null)" pr create',
-    "gh $@= my-extension create x",
-    "gh =$@ my-extension create x",
-]
+EXAMPLES = [json.loads(line) for line in (REPO / "tests" / "examples.jsonl").read_text().splitlines()]
+REASONS = {
+    "push": "a push does not leave this machine",
+    "gh": "a call of `gh`",
+    "acli": "a call of `acli`",
+    "az": "a call of `az`",
+    "tool": "a tool of a server is let through only where its name says that it reads",
+}
 
-REFUSED_CODE = [
-    'spawnSync("git", ["push"])',
-    'subprocess.run(["git", "push"])',
-    "await $`git -C ${dir} push`",
-    'execFileSync("gh", ["pr", "create", "--fill"])',
-    "import subprocess; subprocess.run('git push', shell=True)",
-    'spawnSync("git", [\n  "push",\n  "origin",\n  branch,\n])',
-    'spawnSync(\n  "git",\n  ["push", "origin", branch],\n)',
-    'subprocess.run(["git", "-C", tree,\n  "push", "origin"])',
-    'execFileSync("gh", [\n  "pr",\n  "create",\n  "--fill",\n])',
-    "await $`gh my-extension create x`",
-]
 
-ALLOWED_CODE = [
-    "const r = await $`gh pr view 5`; console.log(r.stdout)",
-    'const out = await $`git status --short`; ({out, note: "nothing pushed"})',
-    'console.log("gh is optional")',
-    'print("gh", "acli")',
-    'console.log("gh", "is", "optional")',
-    'gh = shutil.which("gh")',
-    "const [gh, az] = tools",
-    "const run = (gh, az) => gh.version(az)",
-    'subprocess.run(["gh", "my-extension", "list"])',
-    'console.log("$(" + name + ")")',
-]
+def refused(read_as):
+    return [(row["text"], REASONS[row["comes_to"]]) for row in EXAMPLES if row["as"] == read_as and row["comes_to"] != "pass"]
 
-ALLOWED_COMMANDS = [
-    "git status",
-    'git commit -m "fix: a thing"',
-    "git log --oneline",
-    "git -C . diff",
-    "git fetch origin",
-    "git stash push -m later",
-    "gh pr view 12",
-    "gh pr list",
-    "gh pr diff 12",
-    "gh pr checks 12",
-    "gh issue view 3 --comments",
-    "gh api repos/o/r/contents/README.md",
-    "gh api -X GET repos/o/r/pulls",
-    "gh search issues widget",
-    "gh auth status",
-    "gh --version",
-    "command -v gh",
-    "gh run list",
-    "acli jira workitem view K-1 --json",
-    'acli jira workitem search --jql "project = K"',
-    "az boards work-item show --id 1",
-    "az repos pr list",
-    "az boards query --wiql x",
-    "context-central fetch ticket --item thing",
-    "npm test",
-    "ls",
-    'rg -n "gh" lib',
-    'git commit -m "fix: say that gh is optional"',
-    'echo "use gh to read"',
-    "ls ~/src/gh -la",
-    'git commit -m "feat: add push notifications"',
-    "git branch push-fix",
-    "git checkout feature/push",
-    "git config push.default current",
-    "git -C . stash push -m later",
-    "gh repo view",
-    "gh release list",
-    "gh workflow list",
-    "gh label list",
-    "gh pr status",
-    "gh pr list --json number,title",
-    'gh api -H "Accept: application/vnd.github+json" repos/o/r/pulls',
-    "gh api --paginate repos/o/r/issues",
-    "gh api --method GET repos/o/r/pulls",
-    "gh api -XGET repos/o/r/pulls",
-    'gh api repos/o/r/pulls --jq "-1 * .[0].number"',
-    "timeout 60 rg -n gh lib",
-    "env LC_ALL=C grep -rn gh lib",
-    "command grep -rn az docs",
-    "xargs grep -l gh < files",
-    "sudo ls /opt/gh /opt/az",
-    "command -v gh acli az",
-    'git commit -m "fix: a thing" -m "gh is optional now"',
-    'rg -n "gh pr" skills',
-    "rg -n 'acli jira' skills",
-    "git grep -n push",
-    'git grep -n "push" -- lib',
-    "git log --grep push --oneline",
-    "git log -S push",
-    "git checkout push",
-    "git add push",
-    "git help push",
-    "gh pr",
-    "az boards",
-    "gh pr -R o/r view 5",
-    "gh -R o/r pr list",
-    "gh --repo o/r issue view 3 --comments",
-    "az repos --debug pr list",
-    "acli jira --site x workitem view K-1",
-    "rg -n gh -e pattern lib",
-    'echo "$(git -C "$tree" status --short)"',
-    'title="$(gh pr view "$number" --json title)"',
-    'echo "an open $( in a sentence" && git -C . status',
-    '"$(command -v gh)" pr view 5',
-    "`command -v gh 2>/dev/null` pr list",
-    'echo "$(command -v gh acli az)"',
-    '"$(command -v git)" -C . status',
-    'ls "$(command -v gh)"',
-    'gh api --header "Accept: text/plain" repos/o/r/pulls',
-    "gh api -q -1 repos/o/r/pulls",
-    "gh api -t -x repos/o/r/pulls",
-    "gh api --template -x repos/o/r/pulls",
-    "gh api -p -corsair repos/o/r/pulls",
-    "gh api --preview -corsair repos/o/r/pulls",
-    "gh api --cache -1 repos/o/r/pulls",
-    "gh api --hostname -ghe.example.com repos/o/r/pulls",
-    "gh api -i repos/o/r/pulls",
-    "gh api --include repos/o/r/pulls",
-    "gh api --slurp repos/o/r/pulls",
-    "gh api --silent repos/o/r/pulls",
-    "gh api --verbose repos/o/r/pulls",
-    "gh",
-    "gh --help",
-    "gh my-extension list",
-    "gh -R o/r my-extension view 5",
-    "FOO=1 gh my-extension list --json name",
-    "az --version",
-    "az account show",
-    "acli feedback list",
-    "gh discussion list",
-    "sudo gh skill view x",
-    "sudo gh my-extension create x",
-    'eval "gh my-extension create x"',
-    "if true; then gh my-extension create x; fi",
-    "echo gh my-extension create x",
-    'git commit -m "gh my-extension create is how a thing is made"',
-    "gh status --org x",
-    "tools=(gh acli az)",
-    "for tool in gh acli az; do command -v $tool; done",
-    "python3 - <<'EOF'\nimport shutil\ngh = shutil.which(\"gh\")\nprint(\"gh\", \"acli\", gh)\nEOF",
-    "node -e 'console.log(\"gh\", \"is\", \"optional\")'",
-    "2>/dev/null gh my-extension list",
-    "gh --version 2>/dev/null",
-    "gh --version 2>&1 | head -1",
-    "gh --help 2>&1 | head",
-    "az --version 2>/dev/null",
-    "gh > out.txt",
-    "x=$(gh --version 2>/dev/null)",
-    "gh pr list 2>/dev/null",
-    "gh 2>/dev/null pr view 5",
-    "gh api repos/o/r/pulls > pulls.json",
-    "> `mktemp` gh my-extension list",
-    "gh pr view 5 &>/dev/null",
-    "gh --version &>/dev/null",
-    "command -v gh &>/dev/null && gh pr list",
-    "git status &>> build.log",
-    "npm test &>gh.log",
-    "gh pr list >! out.txt",
-    "gh pr list >&| out.txt",
-    "gh my-extension list &>/dev/null",
-    "gh pr list < /dev/null &>out.txt",
-]
 
-REFUSED_TOOLS = [
-    "mcp__atlassian__addCommentToJiraIssue",
-    "mcp__atlassian__createJiraIssue",
-    "mcp__atlassian__editJiraIssue",
-    "mcp__atlassian__transitionJiraIssue",
-    "mcp__claude_ai_Atlassian__UpdateJiraIssue",
-    "mcp__github__create_pull_request",
-    "mcp__github__merge_pull_request",
-    "mcp__github__update_issue",
-    "mcp__github__delete_branch",
-    "mcp__github__push_files",
-    "mcp__tracker__CREATE_ISSUE",
-    "mcp__github__issue_write",
-    "mcp__github__pullRequestReviewWrite",
-    "mcp__linear__save_issue",
-    "mcp__tracker__SAVE_ISSUE",
-    "mcp__slack__send_message",
-    "mcp__forum__post_message",
-    "mcp__github__comment_on_issue",
-    "mcp__github__submit_review",
-    "mcp__forum__replyToThread",
-]
-
-ALLOWED_TOOLS = [
-    "mcp__atlassian__getJiraIssue",
-    "mcp__atlassian__searchJiraIssuesUsingJql",
-    "mcp__github__get_pull_request",
-    "mcp__github__list_issues",
-    "mcp__places__address_lookup",
-    "mcp__github__updates_feed",
-    "mcp__github__get_issue_comments",
-    "mcp__forum__list_posts",
-    "mcp__mail__search_sent",
-    "mcp__docs__read_writeup",
-    "mcp__forum__get_replies",
-]
+def allowed(read_as):
+    return [row["text"] for row in EXAMPLES if row["as"] == read_as and row["comes_to"] == "pass"]
 
 
 def commands_gh_lists(home):
@@ -417,30 +71,33 @@ class TheTableOfGroups(unittest.TestCase):
 class BoundedSession(unittest.TestCase):
     def test_a_bounded_session_is_refused_each_push_and_each_write_through_a_program(self):
         home, _, side = bounded_tree(self)
-        for command in REFUSED_COMMANDS:
+        for command, why in refused("command"):
             with self.subTest(command=command):
                 result = run_program(home, stdin=shell_call(side, command))
                 self.assertEqual(result.returncode, 0)
                 self.assertEqual(decision(result), "deny")
+                self.assertIn(why, reason(result))
 
     def test_a_bounded_session_keeps_its_reads_and_its_local_commits(self):
         home, _, side = bounded_tree(self)
-        for command in ALLOWED_COMMANDS:
+        for command in allowed("command"):
             with self.subTest(command=command):
                 result = run_program(home, stdin=shell_call(side, command))
                 self.assertEqual(result.returncode, 0)
                 self.assertEqual(result.stdout, "")
 
-    def test_a_bounded_session_is_refused_a_tool_of_a_server_that_writes(self):
+    def test_a_bounded_session_is_refused_a_tool_of_a_server_that_is_not_known_to_read(self):
         home, _, side = bounded_tree(self)
-        for tool in REFUSED_TOOLS:
+        for tool, why in refused("tool"):
             with self.subTest(tool=tool):
                 result = run_program(home, stdin=tool_call(side, tool, {"issue": "K-1"}))
                 self.assertEqual(decision(result), "deny")
+                self.assertIn(why, reason(result))
+                self.assertIn("`" + tool + "`", reason(result))
 
-    def test_a_bounded_session_keeps_a_tool_of_a_server_that_reads(self):
+    def test_a_bounded_session_keeps_a_tool_of_a_server_that_is_known_to_read(self):
         home, _, side = bounded_tree(self)
-        for tool in ALLOWED_TOOLS:
+        for tool in allowed("tool"):
             with self.subTest(tool=tool):
                 result = run_program(home, stdin=tool_call(side, tool, {"issue": "K-1"}))
                 self.assertEqual(result.stdout, "")
@@ -448,22 +105,20 @@ class BoundedSession(unittest.TestCase):
     def test_the_reason_of_a_refusal_gives_the_owners_words_and_says_to_look_for_no_other_way(self):
         home, _, side = bounded_tree(self)
         result = run_program(home, stdin=shell_call(side, "git push"))
-        reason = json.loads(result.stdout)["hookSpecificOutput"]["permissionDecisionReason"]
-        self.assertIn("It should only make the local commits", reason)
-        self.assertIn("no other way", reason)
-        self.assertIn("Commit locally", reason)
-        self.assertIn("reword", reason)
+        for words in ("It should only make the local commits", "no other way", "Commit locally", "reword"):
+            self.assertIn(words, reason(result))
 
     def test_a_push_or_a_write_is_refused_in_the_code_of_a_repl_call(self):
         home, _, side = bounded_tree(self)
-        for code in REFUSED_CODE:
+        for code, why in refused("code"):
             with self.subTest(code=code):
                 result = run_program(home, stdin=tool_call(side, "REPL", {"code": code}))
                 self.assertEqual(decision(result), "deny")
+                self.assertIn(why, reason(result))
 
     def test_the_code_of_a_repl_call_that_only_reads_passes(self):
         home, _, side = bounded_tree(self)
-        for code in ALLOWED_CODE:
+        for code in allowed("code"):
             with self.subTest(code=code):
                 result = run_program(home, stdin=tool_call(side, "REPL", {"code": code}))
                 self.assertEqual(result.stdout, "")
@@ -471,10 +126,8 @@ class BoundedSession(unittest.TestCase):
     def test_the_reason_for_a_refused_program_says_how_to_read_and_to_reword(self):
         home, _, side = bounded_tree(self)
         result = run_program(home, stdin=shell_call(side, "gh pr create"))
-        reason = json.loads(result.stdout)["hookSpecificOutput"]["permissionDecisionReason"]
-        self.assertIn("context-central fetch", reason)
-        self.assertIn("reword", reason)
-        self.assertIn("Commit locally", reason)
+        for words in ("context-central fetch", "reword", "Commit locally"):
+            self.assertIn(words, reason(result))
 
     def test_a_long_run_of_options_with_no_push_is_read_without_delay(self):
         home, _, side = bounded_tree(self)
@@ -518,6 +171,102 @@ class BoundedSession(unittest.TestCase):
         result = run_program(home, stdin=tool_call(side, "Bash", "git status"))
         self.assertEqual(result.returncode, 0)
         self.assertEqual(decision(result), "deny")
+
+    def test_json_that_is_no_object_is_refused_in_a_bounded_tree(self):
+        home, _, side = bounded_tree(self)
+        for stdin in ("[]", "7", '"text"', "null", "{} {}"):
+            with self.subTest(stdin=stdin):
+                result = run_program(home, stdin=stdin, cwd=side)
+                self.assertEqual(result.returncode, 0)
+                self.assertIn("the hook could not read the tool call", reason(result))
+
+    def test_a_call_that_cannot_be_judged_is_refused_with_a_reason_of_its_own(self):
+        home, _, side = bounded_tree(self)
+        calls = (
+            {"tool_name": "Bash"},
+            {"tool_name": "Bash", "tool_input": None},
+            {"tool_name": "Bash", "tool_input": 7},
+            {"tool_name": 7, "tool_input": {"command": "ls"}},
+            {"tool_name": "REPL", "tool_input": {"code": ["x"]}},
+            {"tool_name": "Bash", "tool_input": {"command": 'echo "$(' * 5000}},
+        )
+        for call in calls:
+            with self.subTest(call=str(call)[:80]):
+                result = run_program(home, stdin=json.dumps({"hook_event_name": "PreToolUse", "cwd": str(side), **call}))
+                self.assertEqual(result.returncode, 0)
+                self.assertIn("the guard could not read this call, so it fails closed", reason(result))
+
+    def test_a_field_is_judged_wherever_it_is_and_whatever_the_tool_is_called(self):
+        home, _, side = bounded_tree(self)
+        for tool, given in (
+            ("Monitor", {"command": "git -C . push"}),
+            ("REPL", {"command": "git -C . push"}),
+            ("Bash", {"command": "ls", "code": "git -C . push"}),
+            ("Bash", {"command": "git -C . push", "code": "ls"}),
+            ("", {"command": "git -C . push"}),
+            (None, {"command": "git -C . push"}),
+        ):
+            with self.subTest(tool=tool, given=given):
+                self.assertEqual(decision(run_program(home, stdin=tool_call(side, tool, given))), "deny")
+
+    def test_a_call_with_nothing_to_judge_passes(self):
+        home, _, side = bounded_tree(self)
+        for tool, given in (
+            ("Monitor", {"command": "git status"}),
+            ("Bash", {}),
+            ("Bash", {"description": "git push"}),
+            ("mcp__tracker__get_issue", None),
+            ("mcp__tracker__get_issue", {"command": "git push"}),
+        ):
+            with self.subTest(tool=tool, given=given):
+                result = run_program(home, stdin=tool_call(side, tool, given))
+                self.assertEqual((result.returncode, result.stdout), (0, ""))
+
+    def test_an_event_the_hook_is_not_about_is_told_nothing(self):
+        home, _, side = bounded_tree(self)
+        for event in ("Stop", "", None, 7):
+            with self.subTest(event=event):
+                call = {"hook_event_name": event, "tool_name": "Bash", "tool_input": {"command": "git push"}, "cwd": str(side)}
+                self.assertEqual(run_program(home, stdin=json.dumps(call)).stdout, "")
+
+    def test_where_more_than_one_folder_is_bounded_the_project_comes_first_and_the_calls_own_last(self):
+        home, main, side = bounded_tree(self)
+        others = {}
+        for name in ("project", "started"):
+            others[name] = home / name
+            run_git(home, main, "worktree", "add", "-q", "--orphan", "-b", name, str(others[name]))
+            text = home / "standing.md"
+            bound = run_program(home, ["set", "--worktree", str(others[name]), "--text-file", str(text)])
+            self.assertEqual(bound.returncode, 0, bound.stderr)
+        call = shell_call(side, "git push")
+        project = {"CLAUDE_PROJECT_DIR": str(others["project"])}
+        marker = lambda name: "(" + str(git_folder_of(main, name) / "pod-bounds.md") + ")"
+        self.assertIn(marker("project"), reason(run_program(home, stdin=call, cwd=others["started"], extra=project)))
+        self.assertIn(marker("started"), reason(run_program(home, stdin=call, cwd=others["started"])))
+        self.assertIn(marker("side"), reason(run_program(home, stdin=call)))
+
+    def test_a_folder_whose_git_file_cannot_be_read_is_passed_over_and_the_next_is_looked_at(self):
+        home, _, side = bounded_tree(self)
+        broken = home / "broken"
+        broken.mkdir()
+        (broken / ".git").write_bytes(b"\xff\xfe")
+        project = {"CLAUDE_PROJECT_DIR": str(broken)}
+        self.assertEqual(decision(run_program(home, stdin=shell_call(side, "git push"), extra=project)), "deny")
+        quiet = run_program(home, stdin=shell_call(broken, "git push"), extra=project)
+        self.assertEqual((quiet.returncode, quiet.stdout, quiet.stderr), (0, "", ""))
+
+    def test_a_git_file_that_names_no_folder_ends_the_search_of_the_folders_above_it(self):
+        home, _, side = bounded_tree(self)
+        inner = side / "inner"
+        inner.mkdir()
+        (inner / ".git").write_text("not a git file\n")
+        self.assertEqual(run_program(home, stdin=shell_call(inner, "git push")).stdout, "")
+
+    def test_a_git_file_may_end_its_line_as_windows_does_and_name_a_folder_from_its_own(self):
+        home, main, side = bounded_tree(self)
+        (side / ".git").write_bytes(b"gitdir:  ../main/./.git/worktrees/../worktrees/side \r\n")
+        marker = str(git_folder_of(main) / "pod-bounds.md")
+        self.assertIn("(" + marker + ")", reason(run_program(home, stdin=shell_call(side, "git push"))))
 
     def test_a_session_is_bounded_from_a_folder_inside_the_work_tree(self):
         home, _, side = bounded_tree(self)
@@ -595,6 +344,23 @@ class BoundedSession(unittest.TestCase):
         answer = json.loads(result.stdout)["hookSpecificOutput"]
         self.assertEqual(answer["hookEventName"], "SessionStart")
         self.assertEqual(answer["additionalContext"], STANDING_TEXT)
+
+    def test_a_marker_whose_lines_end_as_on_windows_is_given_with_plain_line_ends(self):
+        home, main, side = bounded_tree(self)
+        (git_folder_of(main) / "pod-bounds.md").write_bytes(b"one\r\ntwo\rthree \xc3\xa9")
+        answer = json.loads(run_program(home, stdin=session_start(side)).stdout)["hookSpecificOutput"]
+        self.assertEqual(answer["additionalContext"].encode(), b"one\ntwo\nthree \xc3\xa9")
+
+    def test_a_marker_that_cannot_be_read_gives_a_session_nothing(self):
+        home, main, side = bounded_tree(self)
+        marker = git_folder_of(main) / "pod-bounds.md"
+        marker.chmod(0)
+        shut = run_program(home, stdin=session_start(side))
+        self.assertEqual((shut.returncode, shut.stdout), (0, ""))
+        marker.chmod(0o644)
+        marker.write_bytes(b"\xff\xfe")
+        not_text = run_program(home, stdin=session_start(side))
+        self.assertEqual((not_text.returncode, not_text.stdout), (1, ""))
 
 
 class UnboundedSession(unittest.TestCase):

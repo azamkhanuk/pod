@@ -8,7 +8,7 @@ It works best when the work already has a work item in context-central.
 
 ## Install
 
-pod is a Claude Code plugin for macOS. It needs git and `/usr/bin/python3`, which both come with `xcode-select --install`.
+pod is a Claude Code plugin for Macs with Apple silicon, which are the M1 and later. Do not install it on an Intel Mac: its program does not start there, and Claude Code then refuses the commands of every session. It needs Claude Code 2.1.295 or later, and git, which comes with `xcode-select --install`.
 
 ```sh
 claude plugin marketplace add azamkhanuk/claude-plugins
@@ -35,6 +35,19 @@ When it is done, check the commits and type `ship` to push them.
 claude plugin marketplace update azamkhanuk
 claude plugin update pod@azamkhanuk
 ```
+
+## If every command is refused
+
+pod's program is asked before each command, in every session. Where it cannot answer, the command is refused, and the refusal says `blocking because onFailure is "block"`. Take pod out from a terminal, and put it back once it is mended:
+
+```sh
+claude plugin disable pod@azamkhanuk
+claude plugin enable pod@azamkhanuk
+```
+
+## Build
+
+`scripts/build.sh` builds the program into `bin/`, and `scripts/release.sh` puts a release of it on the `release` branch and pushes nothing. Both need Rust, from [rustup](https://rustup.rs).
 
 ## If you installed pod with `install.sh`
 

@@ -1,5 +1,16 @@
 # Changelog
 
+## 0.4.0
+
+- pod needs a Mac with Apple silicon, an M1 or later, and Claude Code 2.1.295 or later. On an Intel Mac its program does not start.
+- The program that holds the bounds is written in Rust and comes ready built. It judges a call in about 5 milliseconds, where it took about 90, and pod no longer needs Python.
+- A command is refused where pod's own program is missing, crashes or takes more than ten seconds. Before, the command ran unseen. This holds for every session, and `claude plugin disable pod@azamkhanuk` in a terminal takes it away.
+- In a bounded work tree a server's tool is let through only where its name says that it reads: its first word is one of `get`, `list`, `read`, `search`, `find`, `query`, `count`, `describe`, `discover`, `view`, `show` and `fetch`, and no word of it is one that writes. Before, a tool was refused only where its name said that it writes, so tools that share, publish or deploy were let through. The refusal names the tool.
+- Serena's tools are let through, since they change only files on this Mac, but for those that run a shell command.
+- A work tree that 0.1.1 bounded stays bounded, and either version shows and clears what the other set.
+- `pod-bounds set` and `pod-bounds clear` wait for one that is at work on the same work tree, and a second `set` that fails leaves the bounds of the first.
+- A push that a letter outside ASCII touches, as in `git pushé`, is refused in a bounded work tree, and so is a command with more than 400 substitutions nested in quotes.
+
 ## 0.1.1
 
 - pod is under the MIT licence.

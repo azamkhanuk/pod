@@ -1,0 +1,22 @@
+[package]
+name = "pod-bounds"
+version = "0.0.0"
+edition = "2024"
+publish = false
+
+[lib]
+name = "pod_bounds"
+
+[dependencies]
+serde_json = "1.0.157"
+
+[lints.rust]
+unsafe_code = "deny"
+
+[profile.dev]
+opt-level = 1
+
+[profile.release]
+lto = true
+codegen-units = 1
+strip = true
