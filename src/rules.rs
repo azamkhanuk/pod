@@ -74,6 +74,7 @@ const PROGRAMS: [Program; 3] = [
             "config",
             "copilot",
             "discussion",
+            "event",
             "extension",
             "gist",
             "gpg-key",

@@ -2,7 +2,8 @@
 
 ## 0.4.3
 
-- GitHub now builds the program and puts out each release, once the checks pass on `main`. Each one is on the repository's Releases page. The bounds work as they did.
+- GitHub now builds the program and puts out each release, once the checks pass on `main`. Each one is on the repository's Releases page.
+- A run is refused a write through `gh event`, a new command of `gh`, where another program starts it, as in `sudo gh event`. It was refused by itself already.
 
 ## 0.4.2
 

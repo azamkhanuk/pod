@@ -63,15 +63,17 @@ fn a_write_through_each_command_the_installed_gh_lists_is_refused() {
     let tree = Tree::with_a_marker();
     let names = commands_the_installed_gh_lists(&tree);
     assert!(names.len() > 20 && names.iter().any(|name| name == "pr"), "{names:?}");
-    for name in names {
-        let write = match name.as_str() {
-            "search" | "status" => continue,
-            "api" => "sudo gh api -X POST x".to_string(),
-            _ => format!("sudo gh {name} create x"),
-        };
-        let answer = Start::hook(&tree.home, shell_call(&tree.side, &write)).run();
-        assert!(answer.reason().contains("a call of `gh`"), "{write}: {answer:?}");
-    }
+    let writes = names.iter().filter_map(|name| match name.as_str() {
+        "search" | "status" => None,
+        "api" => Some("sudo gh api -X POST x".to_string()),
+        _ => Some(format!("sudo gh {name} create x")),
+    });
+    let is_refused = |write: &String| {
+        let answer = Start::hook(&tree.home, shell_call(&tree.side, write)).run();
+        answer.printed.contains("a call of `gh`")
+    };
+    let let_through: Vec<String> = writes.filter(|write| !is_refused(write)).collect();
+    assert!(let_through.is_empty(), "{let_through:?}");
 }
 
 #[test]
