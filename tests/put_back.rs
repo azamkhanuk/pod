@@ -1,6 +1,6 @@
 mod common;
 
-use std::fs::{self, File};
+use std::fs::{self, File, TryLockError};
 use std::os::unix::fs::MetadataExt;
 use std::path::Path;
 use std::process::Command;
@@ -9,7 +9,8 @@ use pod_bounds::run_files::RunFolder;
 use pod_bounds::session::put_back;
 
 use common::{
-    Answer, STANDING_TEXT, Start, Tree, mode_of, names_in, output_of, session_start, set_mode, shell_call, text,
+    Answer, STANDING_TEXT, Scratch, Start, Tree, mode_of, names_in, output_of, session_start, set_mode, shell_call,
+    text,
 };
 
 const HOOKS_OF_GIT: [&str; 28] = [
@@ -220,6 +221,29 @@ fn calls_that_arrive_together_after_the_push_hook_was_changed_all_pass() {
         });
         assert_eq!(names_in(&hooks), HOOKS_OF_GIT);
     }
+}
+
+#[test]
+fn a_git_folder_is_held_alone_until_the_work_is_done() {
+    let folder = Scratch::new();
+    let run = RunFolder::new(text(&folder).to_string());
+    let is_held = || {
+        matches!(
+            File::open(&*folder).unwrap().try_lock_shared(),
+            Err(TryLockError::WouldBlock)
+        )
+    };
+    assert!(run.alone(|| panic!("nothing else holds it"), is_held));
+    let held = File::open(&*folder).unwrap();
+    held.lock().unwrap();
+    assert!(run.alone(|| drop(held), is_held));
+}
+
+#[test]
+fn the_work_is_done_where_the_git_folder_cannot_be_held() {
+    let folder = Scratch::new();
+    let run = RunFolder::new(text(&folder.join("gone")).to_string());
+    assert!(run.alone(|| panic!("nothing holds it"), || true));
 }
 
 #[test]

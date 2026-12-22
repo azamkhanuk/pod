@@ -7,9 +7,12 @@ from pathlib import Path
 
 REPO = Path(__file__).resolve().parent.parent
 PYTHON = "/usr/bin/python3"
+TARGET = "aarch64-apple-darwin"
+BUILD = ["cargo", "build", "--quiet", "--locked", "--target", TARGET, "--target-dir", "target"]
 if "POD_BOUNDS_PROGRAM" not in os.environ:
-    subprocess.run(["cargo", "build", "--quiet", "--locked", "--target-dir", "target"], cwd=REPO, check=True)
-PROGRAM = Path(os.environ.get("POD_BOUNDS_PROGRAM", REPO / "target" / "debug" / "pod-bounds")).resolve()
+    subprocess.run(BUILD, cwd=REPO, check=True)
+BUILT = REPO / "target" / TARGET / "debug" / "pod-bounds"
+PROGRAM = Path(os.environ.get("POD_BOUNDS_PROGRAM", BUILT)).resolve()
 STANDING_TEXT = "The bounds of this run.\nMake local commits only.\n"
 
 

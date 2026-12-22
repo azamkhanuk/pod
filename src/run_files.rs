@@ -49,7 +49,12 @@ impl RunFolder {
         &self.git_folder
     }
 
-    pub fn held_alone(&self, before_a_wait: impl FnOnce()) -> io::Result<File> {
+    pub fn alone<Done>(&self, before_a_wait: impl FnOnce(), work: impl FnOnce() -> Done) -> Done {
+        let _until_the_work_is_done = self.held(before_a_wait);
+        work()
+    }
+
+    fn held(&self, before_a_wait: impl FnOnce()) -> io::Result<File> {
         let folder = File::open(&self.git_folder)?;
         match folder.try_lock() {
             Ok(()) => {}

@@ -52,13 +52,14 @@ pub fn put_back(run: &RunFolder, before_a_wait: impl FnOnce()) -> io::Result<()>
     if !is_file(&run.config()) || run.has_its_push_hook() {
         return Ok(());
     }
-    let _until_put_back = run.held_alone(before_a_wait);
-    if !is_file(&run.config()) {
-        return Ok(());
-    }
-    run.write_push_hook()?;
-    PASSED_THROUGH
-        .iter()
-        .filter(|name| !is_there(&run.hook(name)))
-        .try_for_each(|name| run.write_pass_through(name))
+    run.alone(before_a_wait, || {
+        if !is_file(&run.config()) {
+            return Ok(());
+        }
+        run.write_push_hook()?;
+        PASSED_THROUGH
+            .iter()
+            .filter(|name| !is_there(&run.hook(name)))
+            .try_for_each(|name| run.write_pass_through(name))
+    })
 }

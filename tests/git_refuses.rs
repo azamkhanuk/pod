@@ -1,8 +1,9 @@
 mod common;
 
-use std::fs::{self, File};
+use std::fs::{self, File, TryLockError};
 use std::path::Path;
 use std::process::Command;
+use std::time::{Duration, Instant};
 
 use common::{
     Answer, STANDING_TEXT, Start, Tree, mode_of, names_in, output_of, path_of_a_session, program, set_mode, text,
@@ -463,15 +464,50 @@ fn while_the_git_folder_is_held(tree: &Tree, start: Start, meanwhile: impl FnOnc
     let said = tree.home.join("said");
     fs::write(&said, "").unwrap();
     let started = start.saying_it_in(&said);
-    std::thread::scope(|scope| {
+    let says_that_it_waits = || fs::read_to_string(&said).unwrap().contains("waits for another");
+    let given_up = Instant::now() + Duration::from_secs(10);
+    let answer = std::thread::scope(|scope| {
         let waits = scope.spawn(|| started.run());
-        while !fs::read_to_string(&said).is_ok_and(|said| said.contains("waits for another")) && !waits.is_finished() {
+        while !says_that_it_waits() && !waits.is_finished() && Instant::now() < given_up {
             std::thread::yield_now();
         }
         meanwhile();
         drop(held);
         waits.join().unwrap()
-    })
+    });
+    assert!(says_that_it_waits());
+    answer
+}
+
+fn is_held_while_git_answers(tree: &Tree, start: Start) -> bool {
+    let (asked, go) = (tree.home.join("asked"), tree.home.join("go"));
+    let held = std::thread::scope(|scope| {
+        let works = scope.spawn(|| start.run());
+        while !asked.exists() && !works.is_finished() {
+            std::thread::yield_now();
+        }
+        let held = File::open(tree.git_folder()).unwrap().try_lock_shared();
+        fs::write(&go, "").unwrap();
+        assert_eq!(works.join().unwrap().code, Some(0));
+        held
+    });
+    fs::remove_file(&asked).unwrap();
+    fs::remove_file(&go).unwrap();
+    matches!(held, Err(TryLockError::WouldBlock))
+}
+
+#[test]
+fn set_and_clear_hold_the_git_folder_alone_while_they_ask_git() {
+    let tree = Tree::unbounded();
+    let home = text(&tree.home);
+    let path = tree.path_with_a_stand_in_git(&format!(
+        "case \"$*\" in *\"$STOPS_AT\"*) touch '{home}/asked'; until [ -e '{home}/go' ]; do sleep 0.02; done;; esac"
+    ));
+    let set = tree.set(&tree.side, STANDING_TEXT).with("STOPS_AT", "--git-path");
+    assert!(is_held_while_git_answers(&tree, set.with("PATH", &path)));
+    let clear = tree.clear(&tree.side).with("STOPS_AT", "--get");
+    assert!(is_held_while_git_answers(&tree, clear.with("PATH", &path)));
+    assert!(tree.left_by_set().is_empty());
 }
 
 #[test]

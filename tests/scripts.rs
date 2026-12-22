@@ -185,7 +185,13 @@ fn a_release_is_one_commit_that_adds_the_program_and_is_not_pushed() {
 
 #[test]
 fn a_release_is_refused_and_the_branch_left_as_it_was() {
-    let cases: [(&str, Change); 13] = [
+    let cases: [(&str, Change); 14] = [
+        ("release would differ from main by more than the program", &|checkout| {
+            checkout.git(&["checkout", "-q", "release"]);
+            checkout.write("test/by_hand.py", "");
+            checkout.commit("by hand");
+            checkout.git(&["checkout", "-q", "main"]);
+        }),
         ("main changed while the program was built and tried", &|checkout| {
             checkout.with_a_cargo("printf x > \"$made\"", "git commit -q --allow-empty -m meanwhile");
         }),

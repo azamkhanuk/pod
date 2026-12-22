@@ -44,6 +44,8 @@ git -C "$folder" merge --quiet --no-ff --no-commit "$source" || refuse "main cou
 mkdir -p "$folder/bin"
 cp bin/pod-bounds "$folder/bin/pod-bounds"
 git -C "$folder" add --force bin/pod-bounds
+[ "$(git -C "$folder" diff --cached --name-only "$source")" = bin/pod-bounds ] ||
+  refuse "release would differ from main by more than the program"
 git -C "$folder" commit --quiet -m "chore: release $new" || refuse "the release could not be committed"
 git -C "$folder" fetch --quiet . HEAD:release || refuse "the branch release could not be moved"
 trap - EXIT

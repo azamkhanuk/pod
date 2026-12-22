@@ -33,17 +33,19 @@ pub fn set(folder: &str, text_file: &str) -> Result<String, String> {
     if !plugin_is_on() {
         return Err(PLUGIN_IS_OFF.to_string());
     }
-    let _until_set = tree.run.held_alone(say_that_it_waits);
-    let mut undo = Vec::new();
-    tree.bind(&text, &mut undo).map_err(|problem| {
-        for step in undo.into_iter().rev() {
-            let _ = step();
-        }
-        let why = problem
-            .said(|error| format!("`git` could not be started or a file of the run could not be written ({error})"));
-        format!("{why}, so nothing was set")
-    })?;
-    Ok(tree.run.marker())
+    tree.run.alone(say_that_it_waits, || {
+        let mut undo = Vec::new();
+        tree.bind(&text, &mut undo).map_err(|problem| {
+            for step in undo.into_iter().rev() {
+                let _ = step();
+            }
+            let why = problem.said(|error| {
+                format!("`git` could not be started or a file of the run could not be written ({error})")
+            });
+            format!("{why}, so nothing was set")
+        })?;
+        Ok(tree.run.marker())
+    })
 }
 
 pub fn show(folder: &str) -> Result<Shown, String> {
@@ -67,26 +69,27 @@ pub fn clear(folder: &str) -> Result<(), String> {
         return Ok(());
     };
     let git_folder = tree.run.git_folder();
-    let _until_cleared = tree.run.held_alone(say_that_it_waits);
-    let left = [tree.run.hooks(), tree.run.config(), tree.run.marker()];
-    if left.iter().any(|path| is_there(path)) && !is_allowed(git_folder, WRITE) {
-        return Err(format!(
-            "{git_folder} cannot be written to, so {folder} is still bounded and nothing was removed"
-        ));
-    }
-    tree.take_out_the_include().map_err(|problem| {
-        let why =
-            problem.said(|error| format!("`git` could not be started or the config could not be written ({error})"));
-        format!(
-            "the run's include could not be taken out of the repository's config ({why}), \
-             so {folder} is still bounded and nothing was removed"
-        )
-    })?;
-    left.iter().try_for_each(|path| remove(path)).map_err(|error| {
-        format!(
-            "the run's include is out of the repository's config, so git itself refuses no push from {folder} now, \
-             and what is left of the run there could not be removed ({error})"
-        )
+    tree.run.alone(say_that_it_waits, || {
+        let left = [tree.run.hooks(), tree.run.config(), tree.run.marker()];
+        if left.iter().any(|path| is_there(path)) && !is_allowed(git_folder, WRITE) {
+            return Err(format!(
+                "{git_folder} cannot be written to, so {folder} is still bounded and nothing was removed"
+            ));
+        }
+        tree.take_out_the_include().map_err(|problem| {
+            let why = problem
+                .said(|error| format!("`git` could not be started or the config could not be written ({error})"));
+            format!(
+                "the run's include could not be taken out of the repository's config ({why}), \
+                 so {folder} is still bounded and nothing was removed"
+            )
+        })?;
+        left.iter().try_for_each(|path| remove(path)).map_err(|error| {
+            format!(
+                "the run's include is out of the repository's config, so git itself refuses no push from {folder} now, \
+                 and what is left of the run there could not be removed ({error})"
+            )
+        })
     })
 }
 
