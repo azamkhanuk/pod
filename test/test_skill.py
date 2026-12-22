@@ -70,7 +70,7 @@ class WhatTheTextsName(unittest.TestCase):
     def test_each_command_of_the_bounds_program_the_texts_name_is_one_it_has(self):
         named = set()
         for text in TEXTS:
-            named.update(re.findall(r"pod-bounds\.py ([a-z-]+)", text.read_text()))
+            named.update(re.findall(r"`pod-bounds ([a-z-]+)", text.read_text()))
         self.assertTrue(named)
         for command in sorted(named):
             with self.subTest(command=command):

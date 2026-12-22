@@ -5,8 +5,8 @@ import re
 import shutil
 import sys
 import tempfile
-from datetime import date
 
+PLUGIN_COMMANDS = os.path.join(os.path.dirname(os.path.dirname(os.path.realpath(__file__))), "bin")
 MARKER_NAME = "pod-bounds.md"
 HOOKS_FOLDER = "pod-hooks"
 HOOKS_CONFIG = "pod-bounds.gitconfig"
@@ -32,11 +32,6 @@ hook=$folder/${{0##*/}}
 [ -f "$hook" ] && [ -x "$hook" ] || exit 0
 exec "$hook" "$@"
 """
-HOOK_COMMAND = '/usr/bin/python3 -I "$HOME/.claude/hooks/pod-bounds.py"'
-HOOK_MATCHERS = {
-    "PreToolUse": "Bash|Monitor|REPL|mcp__.*",
-    "SessionStart": "startup|resume|clear|compact",
-}
 SCANNED_FIELDS = ("command", "code")
 NESTING_LIMIT = 4
 OPEN_SUBSTITUTIONS_FOLLOWED = 4
@@ -582,111 +577,10 @@ def fail(message):
     return 1
 
 
-def read_settings(path):
-    if not os.path.exists(path):
-        return None, {}
-    with open(path, "rb") as handle:
-        raw = handle.read()
-    data = json.loads(raw.decode("utf-8"))
-    if not isinstance(data, dict):
-        raise ValueError("not a JSON object")
-    return raw, data
-
-
-def is_ours(hook):
-    return isinstance(hook, dict) and "pod-bounds.py" in str(hook.get("command", ""))
-
-
-def holds_entries(data):
-    hooks = data.get("hooks")
-    if not isinstance(hooks, dict):
-        return False
-    for event, matcher in HOOK_MATCHERS.items():
-        entries = hooks.get(event)
-        if not isinstance(entries, list):
-            return False
-        wanted = {"matcher": matcher, "hooks": [{"type": "command", "command": HOOK_COMMAND}]}
-        if wanted not in entries:
-            return False
-        ours = [hook for entry in entries if isinstance(entry, dict) for hook in entry.get("hooks") or [] if is_ours(hook)]
-        if len(ours) != 1:
-            return False
-    return True
-
-
-def file_holds_entries(path):
-    try:
-        return holds_entries(read_settings(path)[1])
-    except (OSError, ValueError):
-        return False
-
-
-def write_settings(path, was, data):
-    folder = os.path.dirname(path)
-    os.makedirs(folder, exist_ok=True)
-    handle, temporary = tempfile.mkstemp(dir=folder, prefix=".settings-")
-    try:
-        with os.fdopen(handle, "w", encoding="utf-8") as stream:
-            stream.write(json.dumps(data, indent=2, ensure_ascii=False) + "\n")
-        if was is not None:
-            shutil.copymode(path, temporary)
-            with open(path, "rb") as now:
-                if now.read() != was:
-                    raise RuntimeError("it changed while it was being read")
-        os.replace(temporary, path)
-    finally:
-        if os.path.exists(temporary):
-            os.remove(temporary)
-
-
-def add_entries(given):
-    path = os.path.realpath(given)
-    try:
-        was, data = read_settings(path)
-    except (OSError, ValueError) as problem:
-        return fail(path + " is left as it is, since it could not be read as settings: " + str(problem))
-    if holds_entries(data):
-        print("ok hook entries in " + given)
-        return 0
-    hooks = data.setdefault("hooks", {})
-    if not isinstance(hooks, dict):
-        return fail(path + " is left as it is, since its hooks are not an object")
-    for event, matcher in HOOK_MATCHERS.items():
-        kept = []
-        for entry in hooks.get(event) or []:
-            if isinstance(entry, dict) and any(is_ours(hook) for hook in entry.get("hooks") or []):
-                others = [hook for hook in entry["hooks"] if not is_ours(hook)]
-                if others:
-                    kept.append(dict(entry, hooks=others))
-            else:
-                kept.append(entry)
-        kept.append({"matcher": matcher, "hooks": [{"type": "command", "command": HOOK_COMMAND}]})
-        hooks[event] = kept
-    copy = path + ".bak-" + date.today().isoformat() + "-pod"
-    if was is not None and not os.path.exists(copy):
-        shutil.copy2(path, copy)
-    try:
-        write_settings(path, was, data)
-    except (OSError, RuntimeError) as problem:
-        return fail(path + " is left as it is: " + str(problem) + ". Run it again.")
-    print("made hook entries in " + given)
-    return 0
-
-
-def check_entries(path):
-    if file_holds_entries(path):
-        print("ok hook entries in " + path)
-        return 0
-    print("missing hook entries in " + path)
-    return 1
-
-
-def settings_in_force():
-    files = [os.path.join(os.path.expanduser("~"), ".claude", "settings.json")]
-    other = os.environ.get("CLAUDE_CONFIG_DIR")
-    if other and os.path.abspath(os.path.join(other, "settings.json")) != os.path.abspath(files[0]):
-        files.append(os.path.join(other, "settings.json"))
-    return files
+def plugin_is_loaded():
+    # Claude Code puts a plugin's bin folder on a session's path only while the plugin, and so its hooks, are on.
+    folders = os.environ.get("PATH", "").split(os.pathsep)
+    return any(folder and os.path.realpath(folder) == PLUGIN_COMMANDS for folder in folders)
 
 
 def tree_of(folder):
@@ -916,12 +810,11 @@ def set_marker(folder, text_file):
         return fail("the text could not be read: " + str(problem))
     if not text.strip():
         return fail(text_file + " holds no words, so nothing was set")
-    for path in settings_in_force():
-        if not file_holds_entries(path):
-            return fail(
-                "the guard is not installed in " + path + ", so the bounds would not hold and nothing was set: "
-                "run install.sh of the pod repository, with --config-dir for a second settings folder"
-            )
+    if not plugin_is_loaded():
+        return fail(
+            "the pod plugin is not on in this session, so the bounds would not hold and nothing was set: "
+            "install it with `claude plugin install pod@azamkhanuk` and start a new session"
+        )
     undo = []
     try:
         problem = bind_git(root, marker, text, undo)
@@ -995,26 +888,19 @@ def clear_marker(folder):
 
 
 def run_command(arguments):
-    parser = argparse.ArgumentParser(prog="pod-bounds.py")
+    parser = argparse.ArgumentParser(prog="pod-bounds")
     commands = parser.add_subparsers(dest="command", required=True)
     setter = commands.add_parser("set")
     setter.add_argument("--worktree", required=True)
     setter.add_argument("--text-file", required=True)
     for name in ("show", "clear"):
         commands.add_parser(name).add_argument("--worktree", required=True)
-    entry = commands.add_parser("hook-entry")
-    entry.add_argument("action", choices=("add", "check"))
-    entry.add_argument("--settings", required=True)
     chosen = parser.parse_args(arguments)
     if chosen.command == "set":
         return set_marker(chosen.worktree, chosen.text_file)
     if chosen.command == "show":
         return show_marker(chosen.worktree)
-    if chosen.command == "clear":
-        return clear_marker(chosen.worktree)
-    if chosen.action == "add":
-        return add_entries(chosen.settings)
-    return check_entries(chosen.settings)
+    return clear_marker(chosen.worktree)
 
 
 def main():

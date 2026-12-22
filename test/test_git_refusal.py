@@ -3,8 +3,8 @@ import subprocess
 import unittest
 
 from helpers import (
+    REPO,
     STANDING_TEXT,
-    add_hook_entries,
     blob,
     bounded_tree,
     environment,
@@ -28,7 +28,6 @@ def bounded_tree_with_a_remote(test):
 def unbounded_tree(test):
     home = scratch(test)
     main, side = make_work_tree(home)
-    add_hook_entries(home)
     text = home / "standing.md"
     text.write_text(STANDING_TEXT)
     return home, main, side, text
@@ -229,15 +228,14 @@ class WhereSetRefuses(unittest.TestCase):
         self.assertEqual(left_by_set(main), [])
         self.assertEqual(shared_config(main), before)
 
-    def test_set_leaves_nothing_where_the_text_holds_no_words_or_the_hook_entries_are_missing(self):
+    def test_set_leaves_nothing_where_the_text_holds_no_words_or_the_plugin_is_not_on(self):
         home, main, side, text = unbounded_tree(self)
         before = shared_config(main)
         empty = home / "empty.md"
         empty.write_text(" \n")
         self.assertEqual(set_bounds(home, side, empty).returncode, 1)
         self.assert_nothing_is_left(main, before)
-        (home / ".claude" / "settings.json").write_text("{}\n")
-        self.assertEqual(set_bounds(home, side, text).returncode, 1)
+        self.assertEqual(set_bounds(home, side, text, extra={"PATH": os.environ["PATH"]}).returncode, 1)
         self.assert_nothing_is_left(main, before)
 
     def test_set_leaves_nothing_where_git_cannot_be_started(self):
@@ -245,9 +243,9 @@ class WhereSetRefuses(unittest.TestCase):
         before = shared_config(main)
         nothing = home / "no-programs"
         nothing.mkdir()
-        result = set_bounds(home, side, text, extra={"PATH": str(nothing)})
+        result = set_bounds(home, side, text, extra={"PATH": str(nothing) + os.pathsep + str(REPO / "bin")})
         self.assertEqual(result.returncode, 1)
-        self.assertIn("git", result.stderr)
+        self.assertIn("`git` could not be started", result.stderr)
         self.assertIn("nothing was set", result.stderr)
         self.assertNotIn("Traceback", result.stderr)
         self.assert_nothing_is_left(main, before)

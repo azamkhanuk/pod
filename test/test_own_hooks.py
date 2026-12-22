@@ -3,7 +3,6 @@ import unittest
 
 from helpers import (
     STANDING_TEXT,
-    add_hook_entries,
     bounded_tree,
     git_folder_of,
     make_work_tree,
@@ -53,7 +52,6 @@ class TheRepositorysOwnHooks(unittest.TestCase):
     def test_where_more_than_one_hooks_folder_is_named_the_one_git_reads_last_is_the_repositorys(self):
         home = scratch(self)
         main, side = make_work_tree(home)
-        add_hook_entries(home)
         owners, repositorys = home / "the owner's hooks", home / "the repository's hooks"
         write_hook(owners, "pre-commit", home, code=8)
         write_hook(owners, "only-the-owners", home)
@@ -112,7 +110,6 @@ class TheRepositorysOwnHooks(unittest.TestCase):
     def test_a_hook_under_a_name_of_the_repositorys_own_gets_a_pass_through_and_a_sample_gets_none(self):
         home = scratch(self)
         main, side = make_work_tree(home)
-        add_hook_entries(home)
         own = main / ".git" / "hooks"
         seen = write_hook(own, "their-own-check", home, code=6)
         write_hook(own, "pre-commit.sample", home)

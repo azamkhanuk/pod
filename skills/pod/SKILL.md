@@ -11,7 +11,7 @@ Where that line ends at its colon, or still shows a placeholder, the piece of wo
 
 This skill's folder: ${CLAUDE_SKILL_DIR}
 
-Where that line shows a placeholder, the folder is `~/.agents/skills/pod`. It is `<skill folder>` below.
+Where that line shows a placeholder, it is the folder this file was loaded from. It is `<skill folder>` below.
 
 You run one piece of work to its end in this session. The owner, who is the person at this session, types once, and next hears from you when the work is ready or when an answer only they have would change it. Four things hold from the first line to the last:
 
@@ -32,7 +32,7 @@ A few commands and no question, but for the one in step 2.
    - The session's own folder, where `git rev-parse --git-dir` and `git rev-parse --git-common-dir` differ there: the session was started in a work tree of its own.
    - The one the item has already, under its name or on its branch, as `git -C <checkout> worktree list` shows.
    - A new one. Fetch the base branch, then `git -C <checkout> worktree add --no-track -b <branch> <path> <base>`. The base is `origin/` and the repo's `baseBranch`, or the remote's own default branch, and the local branch only where there is no remote. The branch has the name the project's rules give a work branch, and where they give none, the form the newest branches of the remote have. The path is `<checkout>/.claude/worktrees/<name>`, the one place Claude Code enters with no question to the owner. Where `git -C <checkout> check-ignore -q .claude/worktrees/x` exits 1, add the line `.claude/worktrees/` to the `info/exclude` of the repository's git folder.
-6. **The bounds.** Fill in `references/bounds.md` below its dividing line, save it in the session's scratch folder, and run `/usr/bin/python3 -I ~/.claude/hooks/pod-bounds.py set --worktree <path> --text-file <file>`, for a work tree that was there as well. It prints where the marker is. Where it exits other than 0, stop and say what it printed.
+6. **The bounds.** Fill in `references/bounds.md` below its dividing line, save it in the session's scratch folder, and run `pod-bounds set --worktree <path> --text-file <file>`, for a work tree that was there as well. It prints where the marker is. Where it exits other than 0, stop and say what it printed.
 7. **Enter it.** Where the session is not in it already, call the EnterWorktree tool with the work tree's path. The session and each agent it starts now work there, and `pwd` prints that path. From a folder that is not the repository's own checkout the host asks the owner once. Where it refuses, stop and say in one line that the run goes on from a session started in `<checkout>`.
 8. **The instruction files.** List each `CLAUDE.md`, `CLAUDE.local.md`, `.claude/CLAUDE.md` and `AGENTS.md` in the main checkout and in each folder above it as far as the estate root. Every agent is given the list, since a work tree may not load them.
 9. **The run note.** Start it, as `references/run-note.md` has it. In a run picked up, go on in the note that is there, and put a question it shows unanswered to the owner again, after what does not rest on it.
@@ -99,7 +99,7 @@ Run note: <its place in the map>. Reply `ship` to push it and open the pull requ
 
 ## 6. After the last message
 
-- **`ship`**, or words that plainly ask for the push or the pull request, is the owner's word for this branch and no other: for the one push, the pull request, and a push that mends a check this branch turned red. Run `/usr/bin/python3 -I ~/.claude/hooks/pod-bounds.py clear --worktree <path>`, push without force, with `<the last commit that goes>:refs/heads/<branch>` where a commit after it is held back, and open the pull request with the text of the ready note, as the account the project's rules name. Wait for its checks. Then give the link, the state of the checks, the message for the reviewers ready to paste, and each picture to add. Nothing is merged, and nothing is written to a ticket or a chat. The work tree stays for what the review asks, and each later push waits for the owner's word.
+- **`ship`**, or words that plainly ask for the push or the pull request, is the owner's word for this branch and no other: for the one push, the pull request, and a push that mends a check this branch turned red. Run `pod-bounds clear --worktree <path>`, push without force, with `<the last commit that goes>:refs/heads/<branch>` where a commit after it is held back, and open the pull request with the text of the ready note, as the account the project's rules name. Wait for its checks. Then give the link, the state of the checks, the message for the reviewers ready to paste, and each picture to add. Nothing is merged, and nothing is written to a ticket or a chat. The work tree stays for what the review asks, and each later push waits for the owner's word.
 - **`clear up`**: run `context-central take`, and stop where a draft is kept or `git status --porcelain` prints anything. Then call ExitWorktree with `keep`, run the `clear` above, and remove the work tree with `git -C <checkout> worktree remove <path>`, with no flag that forces it. The branch and its commits stay.
 - **A yes to the lessons**: follow the plugin's checkpoint skill for them.
 - **A question** is answered from the run note, git and a read of the pull request, and starts nothing.

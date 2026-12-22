@@ -6,9 +6,7 @@ from pathlib import Path
 
 REPO = Path(__file__).resolve().parent.parent
 PROGRAM = REPO / "hooks" / "pod-bounds.py"
-INSTALL = REPO / "install.sh"
 PYTHON = "/usr/bin/python3"
-HOOK_COMMAND = '/usr/bin/python3 -I "$HOME/.claude/hooks/pod-bounds.py"'
 STANDING_TEXT = "The bounds of this run.\nMake local commits only.\n"
 
 
@@ -19,7 +17,7 @@ def scratch(test):
 
 
 def environment(home, extra=None):
-    env = {"PATH": os.environ["PATH"], "HOME": str(home)}
+    env = {"PATH": os.environ["PATH"] + os.pathsep + str(REPO / "bin"), "HOME": str(home)}
     env.update(extra or {})
     return env
 
@@ -53,16 +51,6 @@ def run_program_in_a_removed_folder(home, stdin, extra=None):
     result.stdout = result.stdout.decode()
     result.stderr = result.stderr.decode()
     return result
-
-
-def run_install(home, args=(), extra=None):
-    return subprocess.run(
-        ["/bin/sh", str(INSTALL), *args],
-        capture_output=True,
-        text=True,
-        cwd=str(home),
-        env=environment(home, extra),
-    )
 
 
 def make_work_tree(root):
@@ -108,20 +96,9 @@ def git_folder_of(main, name="side"):
     return main / ".git" / "worktrees" / name
 
 
-def settings_file(home):
-    return home / ".claude" / "settings.json"
-
-
-def add_hook_entries(home):
-    settings_file(home).parent.mkdir(parents=True, exist_ok=True)
-    result = run_program(home, ["hook-entry", "add", "--settings", str(settings_file(home))])
-    assert result.returncode == 0, result.stderr
-
-
 def bounded_tree(test):
     home = scratch(test)
     main, side = make_work_tree(home)
-    add_hook_entries(home)
     text = home / "standing.md"
     text.write_text(STANDING_TEXT)
     result = run_program(home, ["set", "--worktree", str(side), "--text-file", str(text)])
