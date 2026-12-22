@@ -6,7 +6,6 @@ import unittest
 
 from helpers import (
     PROGRAM,
-    PYTHON,
     STANDING_TEXT,
     blob,
     bounded_tree,
@@ -103,7 +102,7 @@ class ThePushHookIsPutBack(unittest.TestCase):
             push_hook.write_text("#!/bin/sh\nexit 0\n")
             together = [
                 subprocess.Popen(
-                    [PYTHON, "-I", str(PROGRAM)],
+                    PROGRAM,
                     stdin=subprocess.PIPE,
                     stdout=subprocess.PIPE,
                     stderr=subprocess.PIPE,

@@ -9,8 +9,10 @@ from helpers import (
     bounded_tree,
     decision,
     environment,
+    git_folder_of,
     make_work_tree,
     reason,
+    run_git,
     run_program,
     run_program_in_a_removed_folder,
     scratch,
@@ -169,6 +171,102 @@ class BoundedSession(unittest.TestCase):
         self.assertEqual(result.returncode, 0)
         self.assertEqual(decision(result), "deny")
 
+    def test_json_that_is_no_object_is_refused_in_a_bounded_tree(self):
+        home, _, side = bounded_tree(self)
+        for stdin in ("[]", "7", '"text"', "null", "{} {}"):
+            with self.subTest(stdin=stdin):
+                result = run_program(home, stdin=stdin, cwd=side)
+                self.assertEqual(result.returncode, 0)
+                self.assertIn("the hook could not read the tool call", reason(result))
+
+    def test_a_call_that_cannot_be_judged_is_refused_with_a_reason_of_its_own(self):
+        home, _, side = bounded_tree(self)
+        calls = (
+            {"tool_name": "Bash"},
+            {"tool_name": "Bash", "tool_input": None},
+            {"tool_name": "Bash", "tool_input": 7},
+            {"tool_name": 7, "tool_input": {"command": "ls"}},
+            {"tool_name": "REPL", "tool_input": {"code": ["x"]}},
+            {"tool_name": "Bash", "tool_input": {"command": 'echo "$(' * 5000}},
+        )
+        for call in calls:
+            with self.subTest(call=str(call)[:80]):
+                result = run_program(home, stdin=json.dumps({"hook_event_name": "PreToolUse", "cwd": str(side), **call}))
+                self.assertEqual(result.returncode, 0)
+                self.assertIn("the guard could not read this call, so it fails closed", reason(result))
+
+    def test_a_field_is_judged_wherever_it_is_and_whatever_the_tool_is_called(self):
+        home, _, side = bounded_tree(self)
+        for tool, given in (
+            ("Monitor", {"command": "git -C . push"}),
+            ("REPL", {"command": "git -C . push"}),
+            ("Bash", {"command": "ls", "code": "git -C . push"}),
+            ("Bash", {"command": "git -C . push", "code": "ls"}),
+            ("", {"command": "git -C . push"}),
+            (None, {"command": "git -C . push"}),
+        ):
+            with self.subTest(tool=tool, given=given):
+                self.assertEqual(decision(run_program(home, stdin=tool_call(side, tool, given))), "deny")
+
+    def test_a_call_with_nothing_to_judge_passes(self):
+        home, _, side = bounded_tree(self)
+        for tool, given in (
+            ("Monitor", {"command": "git status"}),
+            ("Bash", {}),
+            ("Bash", {"description": "git push"}),
+            ("mcp__tracker__get_issue", None),
+            ("mcp__tracker__get_issue", {"command": "git push"}),
+        ):
+            with self.subTest(tool=tool, given=given):
+                result = run_program(home, stdin=tool_call(side, tool, given))
+                self.assertEqual((result.returncode, result.stdout), (0, ""))
+
+    def test_an_event_the_hook_is_not_about_is_told_nothing(self):
+        home, _, side = bounded_tree(self)
+        for event in ("Stop", "", None, 7):
+            with self.subTest(event=event):
+                call = {"hook_event_name": event, "tool_name": "Bash", "tool_input": {"command": "git push"}, "cwd": str(side)}
+                self.assertEqual(run_program(home, stdin=json.dumps(call)).stdout, "")
+
+    def test_where_more_than_one_folder_is_bounded_the_project_comes_first_and_the_calls_own_last(self):
+        home, main, side = bounded_tree(self)
+        others = {}
+        for name in ("project", "started"):
+            others[name] = home / name
+            run_git(home, main, "worktree", "add", "-q", "--orphan", "-b", name, str(others[name]))
+            text = home / "standing.md"
+            bound = run_program(home, ["set", "--worktree", str(others[name]), "--text-file", str(text)])
+            self.assertEqual(bound.returncode, 0, bound.stderr)
+        call = shell_call(side, "git push")
+        project = {"CLAUDE_PROJECT_DIR": str(others["project"])}
+        marker = lambda name: "(" + str(git_folder_of(main, name) / "pod-bounds.md") + ")"
+        self.assertIn(marker("project"), reason(run_program(home, stdin=call, cwd=others["started"], extra=project)))
+        self.assertIn(marker("started"), reason(run_program(home, stdin=call, cwd=others["started"])))
+        self.assertIn(marker("side"), reason(run_program(home, stdin=call)))
+
+    def test_a_folder_whose_git_file_cannot_be_read_is_passed_over_and_the_next_is_looked_at(self):
+        home, _, side = bounded_tree(self)
+        broken = home / "broken"
+        broken.mkdir()
+        (broken / ".git").write_bytes(b"\xff\xfe")
+        project = {"CLAUDE_PROJECT_DIR": str(broken)}
+        self.assertEqual(decision(run_program(home, stdin=shell_call(side, "git push"), extra=project)), "deny")
+        quiet = run_program(home, stdin=shell_call(broken, "git push"), extra=project)
+        self.assertEqual((quiet.returncode, quiet.stdout, quiet.stderr), (0, "", ""))
+
+    def test_a_git_file_that_names_no_folder_ends_the_search_of_the_folders_above_it(self):
+        home, _, side = bounded_tree(self)
+        inner = side / "inner"
+        inner.mkdir()
+        (inner / ".git").write_text("not a git file\n")
+        self.assertEqual(run_program(home, stdin=shell_call(inner, "git push")).stdout, "")
+
+    def test_a_git_file_may_end_its_line_as_windows_does_and_name_a_folder_from_its_own(self):
+        home, main, side = bounded_tree(self)
+        (side / ".git").write_bytes(b"gitdir:  ../main/./.git/worktrees/../worktrees/side \r\n")
+        marker = str(git_folder_of(main) / "pod-bounds.md")
+        self.assertIn("(" + marker + ")", reason(run_program(home, stdin=shell_call(side, "git push"))))
+
     def test_a_session_is_bounded_from_a_folder_inside_the_work_tree(self):
         home, _, side = bounded_tree(self)
         inner = side / "src" / "deep"
@@ -245,6 +343,23 @@ class BoundedSession(unittest.TestCase):
         answer = json.loads(result.stdout)["hookSpecificOutput"]
         self.assertEqual(answer["hookEventName"], "SessionStart")
         self.assertEqual(answer["additionalContext"], STANDING_TEXT)
+
+    def test_a_marker_whose_lines_end_as_on_windows_is_given_with_plain_line_ends(self):
+        home, main, side = bounded_tree(self)
+        (git_folder_of(main) / "pod-bounds.md").write_bytes(b"one\r\ntwo\rthree \xc3\xa9")
+        answer = json.loads(run_program(home, stdin=session_start(side)).stdout)["hookSpecificOutput"]
+        self.assertEqual(answer["additionalContext"].encode(), b"one\ntwo\nthree \xc3\xa9")
+
+    def test_a_marker_that_cannot_be_read_gives_a_session_nothing(self):
+        home, main, side = bounded_tree(self)
+        marker = git_folder_of(main) / "pod-bounds.md"
+        marker.chmod(0)
+        shut = run_program(home, stdin=session_start(side))
+        self.assertEqual((shut.returncode, shut.stdout), (0, ""))
+        marker.chmod(0o644)
+        marker.write_bytes(b"\xff\xfe")
+        not_text = run_program(home, stdin=session_start(side))
+        self.assertEqual((not_text.returncode, not_text.stdout), (1, ""))
 
 
 class UnboundedSession(unittest.TestCase):

@@ -347,3 +347,104 @@
 {"as": "tool", "text": "mcp__mail__search_sent", "comes_to": "pass"}
 {"as": "tool", "text": "mcp__docs__read_writeup", "comes_to": "pass"}
 {"as": "tool", "text": "mcp__forum__get_replies", "comes_to": "pass"}
+{"as": "command", "text": "gh pr \"create\n\"", "comes_to": "gh"}
+{"as": "command", "text": "gh pr \"view\n\"", "comes_to": "gh"}
+{"as": "command", "text": "gh pr view\n", "comes_to": "pass"}
+{"as": "command", "text": "\"$\"(which gh) pr create", "comes_to": "gh"}
+{"as": "command", "text": "\"a$\"(which gh) pr create", "comes_to": "pass"}
+{"as": "command", "text": "gh -a -a -a -a -a -a -a -a -a -a -a -a -a -a -a -a pr list", "comes_to": "pass"}
+{"as": "command", "text": "gh -a -a -a -a -a -a -a -a -a -a -a -a -a -a -a -a -a pr list", "comes_to": "gh"}
+{"as": "command", "text": "gh pr -a -a -a -a -a -a -a -a -a -a -a -a -a -a -a -a view", "comes_to": "pass"}
+{"as": "command", "text": "gh pr -a -a -a -a -a -a -a -a -a -a -a -a -a -a -a -a -a view", "comes_to": "gh"}
+{"as": "command", "text": "az repos a a a a a a a a a list", "comes_to": "pass"}
+{"as": "command", "text": "az repos a a a a a a a a a a list", "comes_to": "az"}
+{"as": "command", "text": "az repos list -a create", "comes_to": "pass"}
+{"as": "command", "text": "az repos -a list create", "comes_to": "az"}
+{"as": "command", "text": "sh -c \"sh -c \\\"sh -c \\\\\\\"git -C . push\\\\\\\"\\\"\"", "comes_to": "push"}
+{"as": "command", "text": "sh -c \"sh -c \\\"sh -c \\\\\\\"sh -c \\\\\\\\\\\\\\\"git -C . push\\\\\\\\\\\\\\\"\\\\\\\"\\\"\"", "comes_to": "push"}
+{"as": "command", "text": "sh -c \"sh -c \\\"sh -c \\\\\\\"sh -c \\\\\\\\\\\\\\\"sh -c \\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\"git -C . push\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\"\\\\\\\\\\\\\\\"\\\\\\\"\\\"\"", "comes_to": "pass"}
+{"as": "command", "text": "echo \"$( $( $(echo \" ; gh my-extension create x ; \" )\"", "comes_to": "pass"}
+{"as": "command", "text": "echo \"$( $( $( $(echo \" ; gh my-extension create x ; \" )\"", "comes_to": "pass"}
+{"as": "command", "text": "echo \"$( $( $( $( $(echo \" ; gh my-extension create x ; \" )\"", "comes_to": "gh"}
+{"as": "command", "text": "echo \"$( $( $( $( $( $(echo \" ; gh my-extension create x ; \" )\"", "comes_to": "gh"}
+{"as": "command", "text": "echo \"`echo \\` \" ; gh my-extension create x ; \" `\"", "comes_to": "pass"}
+{"as": "command", "text": "echo \"`echo \" ; gh my-extension create x ; \"", "comes_to": "gh"}
+{"as": "command", "text": "echo \"$(echo ')' \" ; gh my-extension create x ; \")\"", "comes_to": "pass"}
+{"as": "command", "text": "echo \"$(echo ' \" ; gh my-extension create x ; \"", "comes_to": "gh"}
+{"as": "command", "text": "echo \"$(echo \\) \" ; gh my-extension create x ; \")\"", "comes_to": "pass"}
+{"as": "command", "text": "echo \"$(echo \"a \\\" b\" \" ; gh my-extension create x ; \")\"", "comes_to": "pass"}
+{"as": "command", "text": "A+=1 gh my-extension create x", "comes_to": "gh"}
+{"as": "command", "text": "A=1 B=2 gh my-extension create x", "comes_to": "gh"}
+{"as": "command", "text": "1A=1 gh my-extension create x", "comes_to": "pass"}
+{"as": "command", "text": "echo g\u0131t push", "comes_to": "push"}
+{"as": "command", "text": "echo G\u0130T push", "comes_to": "push"}
+{"as": "command", "text": "echo git pu\u017fh", "comes_to": "push"}
+{"as": "command", "text": "echo git \u017fend-pac\u212a", "comes_to": "push"}
+{"as": "command", "text": "echo git send-pac\u212as", "comes_to": "pass"}
+{"as": "command", "text": "echo xgit push", "comes_to": "pass"}
+{"as": "command", "text": "echo git pushx", "comes_to": "pass"}
+{"as": "command", "text": "echo git_push", "comes_to": "pass"}
+{"as": "command", "text": "echo git\t \tpush", "comes_to": "push"}
+{"as": "command", "text": "echo git\npush", "comes_to": "pass"}
+{"as": "command", "text": "git send-packs", "comes_to": "pass"}
+{"as": "command", "text": "gh pr 2>x create", "comes_to": "gh"}
+{"as": "command", "text": "gh pr 2 >x create", "comes_to": "pass"}
+{"as": "command", "text": "gh pr a2>x create", "comes_to": "gh"}
+{"as": "command", "text": "gh pr create; git -C . push", "comes_to": "gh"}
+{"as": "command", "text": "git -C . push; gh pr create", "comes_to": "push"}
+{"as": "command", "text": "az \\", "comes_to": "az"}
+{"as": "command", "text": "az \"\"", "comes_to": "az"}
+{"as": "command", "text": "az ''", "comes_to": "az"}
+{"as": "command", "text": "<\"\" git -C . push", "comes_to": "push"}
+{"as": "command", "text": ">'' git -C . push", "comes_to": "push"}
+{"as": "command", "text": "(gh\n2", "comes_to": "gh"}
+{"as": "command", "text": "A(gh \\", "comes_to": "pass"}
+{"as": "command", "text": "; $(az 2<", "comes_to": "pass"}
+{"as": "command", "text": "gh<`", "comes_to": "gh"}
+{"as": "command", "text": "<| git -C . push", "comes_to": "pass"}
+{"as": "command", "text": ">& git -C . push", "comes_to": "pass"}
+{"as": "command", "text": "az +=", "comes_to": "pass"}
+{"as": "command", "text": "az a=", "comes_to": "az"}
+{"as": "command", "text": "gh =", "comes_to": "pass"}
+{"as": "command", "text": "", "comes_to": "pass"}
+{"as": "command", "text": " \t\n", "comes_to": "pass"}
+{"as": "command", "text": "'", "comes_to": "pass"}
+{"as": "command", "text": "\"", "comes_to": "pass"}
+{"as": "command", "text": ")", "comes_to": "pass"}
+{"as": "command", "text": "$(", "comes_to": "pass"}
+{"as": "command", "text": "`", "comes_to": "pass"}
+{"as": "command", "text": "git -C", "comes_to": "pass"}
+{"as": "command", "text": "git -C push", "comes_to": "pass"}
+{"as": "command", "text": "git --git-dir=x push", "comes_to": "push"}
+{"as": "command", "text": "git subtree push", "comes_to": "push"}
+{"as": "command", "text": "git LFS Push", "comes_to": "push"}
+{"as": "command", "text": "git lfs pull", "comes_to": "pass"}
+{"as": "command", "text": "/usr/bin/GIT PUSH", "comes_to": "push"}
+{"as": "command", "text": "gh api -X", "comes_to": "gh"}
+{"as": "command", "text": "gh api -X get x", "comes_to": "pass"}
+{"as": "command", "text": "gh api -X Get x", "comes_to": "gh"}
+{"as": "command", "text": "gh api -XGet x", "comes_to": "pass"}
+{"as": "command", "text": "gh api --method=gEt x", "comes_to": "pass"}
+{"as": "command", "text": "gh api -H=x y", "comes_to": "pass"}
+{"as": "command", "text": "gh api -z y", "comes_to": "gh"}
+{"as": "command", "text": "echo \u00e9\u4e2d\ud83d\ude00 \"\u00e9 x\" && git -C . push", "comes_to": "push"}
+{"as": "command", "text": "echo \\\u00e9 && gh pr list", "comes_to": "pass"}
+{"as": "code", "text": "run(\"gh\", [\"pr\", \"list\"])", "comes_to": "pass"}
+{"as": "code", "text": "gh my-extension create x", "comes_to": "pass"}
+{"as": "code", "text": "x(gh my-extension create x)", "comes_to": "pass"}
+{"as": "code", "text": "$(gh my-extension create x)", "comes_to": "gh"}
+{"as": "tool", "text": "mcp__x__HTTPCreate", "comes_to": "pass"}
+{"as": "tool", "text": "mcp__x__createHTTP", "comes_to": "tool"}
+{"as": "tool", "text": "mcp__x__CREATEIssue", "comes_to": "tool"}
+{"as": "tool", "text": "mcp__x__create2", "comes_to": "tool"}
+{"as": "tool", "text": "mcp__x__2create", "comes_to": "pass"}
+{"as": "tool", "text": "mcp__x__", "comes_to": "pass"}
+{"as": "tool", "text": "mcp__create", "comes_to": "tool"}
+{"as": "tool", "text": "mcp__x__writeX", "comes_to": "pass"}
+{"as": "tool", "text": "mcp__x__re_write", "comes_to": "tool"}
+{"as": "tool", "text": "mcp__x__reWRITE", "comes_to": "tool"}
+{"as": "tool", "text": "mcp__x__write", "comes_to": "tool"}
+{"as": "tool", "text": "mcp__x__-", "comes_to": "pass"}
+{"as": "tool", "text": "mcp__x__Reply", "comes_to": "tool"}
+{"as": "tool", "text": "mcp__a__b__delete_x", "comes_to": "tool"}
+{"as": "tool", "text": "mcp__delete__get_x", "comes_to": "pass"}

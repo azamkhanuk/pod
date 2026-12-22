@@ -4,6 +4,7 @@ import unittest
 from helpers import (
     STANDING_TEXT,
     bounded_tree,
+    git_folder_of,
     make_work_tree,
     run_program,
     scratch,
@@ -93,10 +94,81 @@ class Marker(unittest.TestCase):
         self.assertEqual((first.returncode, second.returncode), (0, 0))
         self.assertFalse((main / ".git" / "worktrees" / "side" / "pod-bounds.md").exists())
 
-    def test_a_command_the_program_does_not_know_is_a_usage_error(self):
+    def test_set_keeps_the_words_of_a_text_and_ends_each_line_as_a_mac_does(self):
         home = scratch(self)
-        result = run_program(home, ["bind", "--worktree", str(home)])
-        self.assertEqual(result.returncode, 2)
+        main, side = make_work_tree(home)
+        text = home / "standing.md"
+        text.write_bytes(b"one\r\ntwo\rthree \xc3\xa9\n")
+        self.assertEqual(run_program(home, ["set", "--worktree", str(side), "--text-file", str(text)]).returncode, 0)
+        self.assertEqual((git_folder_of(main) / "pod-bounds.md").read_bytes(), b"one\ntwo\nthree \xc3\xa9\n")
+
+    def test_set_sets_nothing_where_the_text_cannot_be_read_or_holds_only_white_space(self):
+        home = scratch(self)
+        main, side = make_work_tree(home)
+        text = home / "standing.md"
+        white_space = b"\x1c\x1d\x1e\x1f \t\x0b\x0c\xc2\x85\xc2\xa0\xe3\x80\x80"
+        cases = {"missing": None, "a folder": "folder", "not text": b"\xff\xfe", "white space": white_space}
+        for name, held in cases.items():
+            with self.subTest(case=name):
+                if held == "folder":
+                    text.mkdir()
+                elif held is not None:
+                    text.write_bytes(held)
+                result = run_program(home, ["set", "--worktree", str(side), "--text-file", str(text)])
+                self.assertEqual((result.returncode, result.stdout), (1, ""))
+                self.assertEqual([left for left in os.listdir(git_folder_of(main)) if left.startswith("pod-")], [])
+                if held == "folder":
+                    text.rmdir()
+
+    def test_a_reason_is_given_where_the_text_cannot_be_read_or_holds_no_words(self):
+        home = scratch(self)
+        _, side = make_work_tree(home)
+        empty = home / "empty.md"
+        empty.write_text("\n")
+        for text, words in ((home / "missing.md", "the text could not be read"), (empty, "holds no words, so nothing was set")):
+            result = run_program(home, ["set", "--worktree", str(side), "--text-file", str(text)])
+            self.assertIn(words, result.stderr)
+
+    def test_a_flag_may_be_joined_to_its_value_shortened_or_given_twice(self):
+        home, _, side = bounded_tree(self)
+        for words in (["--worktree=" + str(side)], ["--work", str(side)], ["--w=" + str(side)], ["--worktree", "/", "--worktree", str(side)]):
+            with self.subTest(words=words):
+                self.assertEqual(run_program(home, ["show", *words]).returncode, 0)
+
+    def test_an_empty_folder_means_the_folder_the_program_is_started_in(self):
+        home, _, side = bounded_tree(self)
+        self.assertEqual(run_program(home, ["show", "--worktree", ""], cwd=side).returncode, 0)
+        self.assertEqual(run_program(home, ["show", "--worktree", ""]).returncode, 1)
+
+    def test_a_wrong_use_exits_2_and_says_how_the_program_is_used(self):
+        home, _, side = bounded_tree(self)
+        wrong = (
+            ["bind", "--worktree", str(home)],
+            ["--worktree", str(side), "show"],
+            ["set"],
+            ["set", "--worktree", str(side)],
+            ["set", "--text-file", str(home / "standing.md")],
+            ["show"],
+            ["show", "--worktree"],
+            ["show", "--worktree", "--worktree"],
+            ["show", "--worktree", str(side), "more"],
+            ["show", "--worktree", str(side), "--text-file", "x"],
+            ["clear", "--all", "--worktree", str(side)],
+        )
+        for words in wrong:
+            with self.subTest(words=words):
+                result = run_program(home, words)
+                self.assertEqual((result.returncode, result.stdout), (2, ""))
+                self.assertIn("usage: pod-bounds", result.stderr)
+        self.assertEqual(run_program(home, ["show", "--worktree", str(side)]).returncode, 0)
+
+    def test_help_is_printed_for_the_program_and_for_each_command(self):
+        home = scratch(self)
+        for words in (["--help"], ["-h"], ["set", "--help"], ["show", "-h"], ["clear", "--help"]):
+            with self.subTest(words=words):
+                result = run_program(home, words)
+                self.assertEqual((result.returncode, result.stderr), (0, ""))
+                self.assertIn("usage: pod-bounds", result.stdout)
 
 
 if __name__ == "__main__":
