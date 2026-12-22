@@ -8,13 +8,14 @@ from pathlib import Path
 from helpers import PROGRAM, REPO, scratch
 
 SKILL = REPO / "skills" / "pod" / "SKILL.md"
+SKILLS = sorted(REPO.glob("skills/*/SKILL.md"))
 REFERENCES = SKILL.parent / "references"
-TEXTS = [SKILL] + sorted(REFERENCES.glob("*.md"))
+TEXTS = SKILLS + sorted(REFERENCES.glob("*.md"))
 CODE_SPAN = re.compile(r"`([^`\n]+)`")
 
 
-def head():
-    lines = SKILL.read_text().split("\n")
+def head(skill):
+    lines = skill.read_text().split("\n")
     end = lines.index("---", 1)
     return dict(line.split(": ", 1) for line in lines[1:end])
 
@@ -37,26 +38,43 @@ def commands_named(program):
 
 
 class Head(unittest.TestCase):
-    def test_the_name_is_the_folders_and_is_one_the_open_format_takes(self):
-        name = head()["name"]
-        self.assertEqual(name, SKILL.parent.name)
-        self.assertRegex(name, r"^[a-z0-9]+(-[a-z0-9]+)*$")
-        self.assertLessEqual(len(name), 64)
+    def test_each_name_is_the_folders_and_is_one_the_open_format_takes(self):
+        for skill in SKILLS:
+            with self.subTest(skill=skill.parent.name):
+                name = head(skill)["name"]
+                self.assertEqual(name, skill.parent.name)
+                self.assertRegex(name, r"^[a-z0-9]+(-[a-z0-9]+)*$")
+                self.assertLessEqual(len(name), 64)
 
-    def test_the_description_says_that_only_the_person_starts_it(self):
-        description = head()["description"]
-        self.assertIn("Only the person starts it", description)
-        self.assertIn("Never start it yourself", description)
-        self.assertLessEqual(len(description), 1024)
+    def test_each_description_says_that_only_the_person_starts_it(self):
+        for skill in SKILLS:
+            with self.subTest(skill=skill.parent.name):
+                description = head(skill)["description"]
+                self.assertIn("Only the person starts it", description)
+                self.assertIn("Never start it yourself", description)
+                self.assertLessEqual(len(description), 1024)
 
-    def test_the_head_keeps_a_model_from_starting_it(self):
-        self.assertEqual(head()["disable-model-invocation"], "true")
+    def test_each_head_keeps_a_model_from_starting_it(self):
+        for skill in SKILLS:
+            with self.subTest(skill=skill.parent.name):
+                self.assertEqual(head(skill)["disable-model-invocation"], "true")
 
     def test_the_head_says_what_is_typed_after_the_name(self):
-        self.assertTrue(head()["argument-hint"].strip())
+        self.assertTrue(head(SKILL)["argument-hint"].strip())
 
 
 class WhatTheTextsName(unittest.TestCase):
+    def test_each_command_a_person_is_told_to_type_is_a_skill_of_one_word_that_is_here(self):
+        named = set()
+        for text in [*TEXTS, REPO / "README.md"]:
+            named.update(re.findall(r"`/(?:pod:)?([a-z-]+)[ `]", text.read_text()))
+        self.assertEqual(named, {"pod", "rollout", "tidy"})
+        self.assertEqual(named, {skill.parent.name for skill in SKILLS})
+
+    def test_the_skill_names_the_text_of_each_command_that_follows_a_run(self):
+        named = set(re.findall(r"<skill folder>/\.\./([a-z-]+)/SKILL\.md", SKILL.read_text()))
+        self.assertEqual(named, {"rollout", "tidy"})
+
     def test_each_reference_file_the_skill_names_is_there(self):
         named = set(re.findall(r"references/([a-z-]+\.md)", SKILL.read_text()))
         self.assertEqual(named, {path.name for path in REFERENCES.glob("*.md")})

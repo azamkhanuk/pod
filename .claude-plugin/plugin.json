@@ -1,6 +1,6 @@
 {
   "name": "pod",
-  "version": "0.4.0",
+  "version": "0.4.1",
   "description": "Runs one piece of work through the context-central steps, from its ticket to finished local commits in one session, and keeps every push for you to ask for.",
   "author": {
     "name": "Azam Khan"

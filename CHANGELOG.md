@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.4.1
+
+- When a run is done, `/rollout` pushes its branch and opens the pull request. It takes the place of `ship`, a name Claude Code now uses for a command of its own.
+- `/tidy` removes the run's work tree and keeps the branch. It takes the place of `clear up`, which `/clear` stood in the way of.
+
 ## 0.4.0
 
 - pod needs a Mac with Apple silicon, an M1 or later, and Claude Code 2.1.295 or later. On an Intel Mac its program does not start.

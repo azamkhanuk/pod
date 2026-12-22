@@ -1,6 +1,6 @@
 # The run note
 
-One note for each run, in the item's folder of the map: `work/<item>/notes/<YYYY-MM-DD>-pod-run.md`, with `-2`, `-3` and so on at its end where the day already has one. Write it at the path `context-central draft` prints for it, and run `context-central take` each time it changes: as each step starts and closes, at a stop, at the last message and after `ship` or `clear up`.
+One note for each run, in the item's folder of the map: `work/<item>/notes/<YYYY-MM-DD>-pod-run.md`, with `-2`, `-3` and so on at its end where the day already has one. Write it at the path `context-central draft` prints for it, and run `context-central take` each time it changes: as each step starts and closes, at a stop, at the last message and after `/rollout` or `/tidy`.
 
 Its form is everything below the line.
 

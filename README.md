@@ -1,6 +1,6 @@
 # pod
 
-`/pod` runs one piece of work from its ticket to finished local commits, in the one session it is typed in. Nothing leaves the machine until you type `ship`.
+`/pod` runs one piece of work from its ticket to finished local commits, in the one session it is typed in. Nothing leaves the machine until you type `/rollout`.
 
 It needs [context-central](https://github.com/azamkhanuk/context-central), which is installed with it. [Orca](https://github.com/stablyai/orca) is optional.
 
@@ -27,7 +27,12 @@ Type `/pod` in a session, followed by a ticket, a work item's name, or what is t
 /pod add a retry to the export job
 ```
 
-When it is done, check the commits and type `ship` to push them.
+When it is done, check the commits. Then type one of these in the same session:
+
+- `/rollout` pushes the branch and opens the pull request.
+- `/tidy` removes the work tree and keeps the branch.
+
+Where another command on your machine has one of these names, put `pod:` in front, as in `/pod:rollout`.
 
 ## Update
 
