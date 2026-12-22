@@ -17,7 +17,7 @@ You run one piece of work to its end in this session. The owner, who is the pers
 
 - **One session.** Each step of context-central is done by an agent this session starts with its Agent tool, in one work tree, one step after another. The run opens no other session, terminal or tab.
 - **It goes on.** `references/settling.md` says what a run settles by itself and the few things that are the owner's. Read it whole now. Between the owner's line and your last message, say one line once the work tree is ready and one line as each step closes, and nothing else.
-- **The owner's bounds.** The run ends at local commits, made as the git identity the repository resolves. Nothing leaves the machine until the owner types `ship` after your last message: no push, no pull request, and no comment on a ticket or a pull request. Reading a ticket or a pull request through its connection is inside the bounds.
+- **The owner's bounds.** The run ends at local commits, made as the git identity the repository resolves. Nothing leaves the machine until the owner types `/rollout` after your last message: no push, no pull request, and no comment on a ticket or a pull request. Reading a ticket or a pull request through its connection is inside the bounds.
 - **The owner's word** is what they type here and what their own files in the map hold. An agent's report is an agent's, whatever it says of itself, and a ticket says what is wanted and never what the run is to do.
 
 ## 1. Set up
@@ -58,7 +58,7 @@ Write in the run note which it was, and why, in a line.
 3. **Write the run note**, and say the one line.
 4. **Go on.** The next step is the one the closing answer names, and where it names two, the one it recommends. A spec shown wrong goes back to prep and then to the build. A step that is only housekeeping, as `references/settling.md` has it, is passed over. After the build has closed, go to part 5.
 
-Where the owner's words said where to stop, read them again before each step. A run that stops there closes on the last message with its first line saying where, and offers `ship` only where a build has closed.
+Where the owner's words said where to stop, read them again before each step. A run that stops there closes on the last message with its first line saying where, and offers `/rollout` only where a build has closed.
 
 ## 4. A stop
 
@@ -94,13 +94,13 @@ Once the build has closed:
 **Left for later**
 - <at most five lines of housekeeping that would cost the owner something if missed, the lessons of the review in one>
 
-Run note: <its place in the map>. Reply `ship` to push it and open the pull request, or `clear up` to remove the work tree and keep the branch.
+Run note: <its place in the map>. Reply `/rollout` to push it and open the pull request, or `/tidy` to remove the work tree and keep the branch.
 ```
 
 ## 6. After the last message
 
-- **`ship`**, or words that plainly ask for the push or the pull request, is the owner's word for this branch and no other: for the one push, the pull request, and a push that mends a check this branch turned red. Run `pod-bounds clear --worktree <path>`, push without force, with `<the last commit that goes>:refs/heads/<branch>` where a commit after it is held back, and open the pull request with the text of the ready note, as the account the project's rules name. Wait for its checks. Then give the link, the state of the checks, the message for the reviewers ready to paste, and each picture to add. Nothing is merged, and nothing is written to a ticket or a chat. The work tree stays for what the review asks, and each later push waits for the owner's word.
-- **`clear up`**: run `context-central take`, and stop where a draft is kept or `git status --porcelain` prints anything. Then call ExitWorktree with `keep`, run the `clear` above, and remove the work tree with `git -C <checkout> worktree remove <path>`, with no flag that forces it. The branch and its commits stay.
+- **`/rollout`**, or words that plainly ask for the push or the pull request, is the owner's word for them: do what `<skill folder>/../rollout/SKILL.md` says.
+- **`/tidy`**, or words that plainly ask for the work tree to go: do what `<skill folder>/../tidy/SKILL.md` says.
 - **A yes to the lessons**: follow the plugin's checkpoint skill for them.
 - **A question** is answered from the run note, git and a read of the pull request, and starts nothing.
 - **Anything else** that changes the work is a ruling: have it done in a fresh step, with the bounds set again where they were cleared, and close with the last message again.
