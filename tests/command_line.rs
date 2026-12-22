@@ -79,6 +79,7 @@ fn a_git_file_this_user_may_not_open_is_as_good_as_none() {
 #[test]
 fn set_refuses_a_text_that_cannot_be_read_or_holds_no_words() {
     let tree = Tree::unbounded();
+    let before = fs::read(tree.shared_config()).unwrap();
     let missing = text(&tree.home.join("missing.md")).to_string();
     let command = ["set", "--worktree", text(&tree.side), "--text-file"];
     for file in [missing.as_str(), text(&tree.home)] {
@@ -93,11 +94,13 @@ fn set_refuses_a_text_that_cannot_be_read_or_holds_no_words() {
         );
     }
     assert!(tree.left_by_set().is_empty());
+    assert_eq!(fs::read(tree.shared_config()).unwrap(), before);
 }
 
 #[test]
 fn set_refuses_where_the_folder_of_the_program_is_not_on_the_path() {
     let tree = Tree::unbounded();
+    let before = fs::read(tree.shared_config()).unwrap();
     let another = tree.home.join("another plugin/bin");
     fs::create_dir_all(&another).unwrap();
     let own = path_of_a_session();
@@ -112,6 +115,7 @@ fn set_refuses_where_the_folder_of_the_program_is_not_on_the_path() {
                  install it with `claude plugin install pod@azamkhanuk` and start a new session";
     assert_refused(answer, words);
     assert!(tree.left_by_set().is_empty());
+    assert_eq!(fs::read(tree.shared_config()).unwrap(), before);
     let link = tree.home.join("a link");
     std::os::unix::fs::symlink(std::env::split_paths(&own).last().unwrap(), &link).unwrap();
     folders.push(link);

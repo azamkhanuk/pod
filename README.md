@@ -54,16 +54,6 @@ claude plugin enable pod@azamkhanuk
 
 `scripts/build.sh` builds the program into `bin/`, and `scripts/release.sh` puts a release of it on the `release` branch and pushes nothing. Both need Rust, from [rustup](https://rustup.rs).
 
-## If you installed pod with `install.sh`
-
-Install the plugin, then run this from a checkout of this repository. It takes out the old links and hook entries, and keeps a copy of your settings beside them.
-
-```sh
-/usr/bin/python3 scripts/remove-old-install.py
-```
-
-Add `--config-dir <folder>` for a second Claude Code settings folder.
-
 ## Licence
 
 [MIT](LICENSE).

@@ -325,6 +325,13 @@ pub fn names_in(folder: &Path) -> Vec<String> {
     names
 }
 
+pub fn say_not_tried(why: &str) {
+    // `eprintln!` is held back with the rest of what a passing test prints.
+    std::io::stderr()
+        .write_all(format!("not tried: {why}\n").as_bytes())
+        .unwrap();
+}
+
 pub fn text(path: &Path) -> &str {
     path.to_str().unwrap()
 }

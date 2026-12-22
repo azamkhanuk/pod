@@ -61,7 +61,9 @@ fn where_more_than_one_hooks_folder_is_named_the_one_git_reads_last_is_the_repos
         tree.home.join("the owner's hooks"),
         tree.home.join("the repository's hooks"),
     );
+    write_hook(&tree, &owners, "pre-commit", 8);
     write_hook(&tree, &owners, "only-the-owners", 0);
+    let seen = write_hook(&tree, &repositorys, "pre-commit", 4);
     write_hook(&tree, &repositorys, "only-the-repositorys", 0);
     tree.git(&tree.main, &["config", "--global", "core.hooksPath", text(&owners)]);
     tree.git(&tree.main, &["config", "core.hooksPath", text(&repositorys)]);
@@ -70,6 +72,8 @@ fn where_more_than_one_hooks_folder_is_named_the_one_git_reads_last_is_the_repos
         let names = names_in(&tree.git_folder().join("pod-hooks"));
         assert!(names.contains(&"only-the-repositorys".to_string()), "{names:?}");
         assert!(!names.contains(&"only-the-owners".to_string()), "{names:?}");
+        assert_eq!(run_hook(&tree, &tree.side, "pre-commit", &["one"]).code, Some(4));
+        assert_eq!(lines_of(&seen), [text(&repositorys.join("pre-commit")), "one", GIVEN]);
         fs::remove_dir_all(tree.git_folder().join("pod-hooks")).unwrap();
         fs::create_dir(tree.git_folder().join("pod-hooks")).unwrap();
     }

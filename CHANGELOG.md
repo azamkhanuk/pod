@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.4.2
+
+- pod holds no Python any more: the old program, its tests, and the script that took out an install made with `install.sh` are gone. The bounds work as they did.
+
 ## 0.4.1
 
 - When a run is done, `/rollout` pushes its branch and opens the pull request. It takes the place of `ship`, a name Claude Code now uses for a command of its own.
