@@ -3,7 +3,7 @@ use std::io::{self, ErrorKind};
 use crate::disk::{
     absolute, folder_of, is_file, is_folder, is_there, join, read_text, tidied, without_white_space_around,
 };
-use crate::run_files::RunFolder;
+use crate::run_files::{PASSED_THROUGH, RunFolder};
 
 pub fn git_folder_at(folder: &str) -> io::Result<Option<String>> {
     let dot_git = join(folder, ".git");
@@ -46,4 +46,15 @@ pub fn bounds_in_force(folders: &[String]) -> Option<RunFolder> {
         .filter_map(|folder| git_folder_above(folder).ok().flatten())
         .map(RunFolder::new)
         .find(|run| is_file(&run.marker()))
+}
+
+pub fn put_back(run: &RunFolder) -> io::Result<()> {
+    if !is_file(&run.config()) || run.has_its_push_hook() {
+        return Ok(());
+    }
+    run.write_push_hook()?;
+    PASSED_THROUGH
+        .iter()
+        .filter(|name| !is_there(&run.hook(name)))
+        .try_for_each(|name| run.write_pass_through(name))
 }

@@ -204,9 +204,10 @@ impl Tree {
 
     pub fn add(&self, name: &str) -> PathBuf {
         let folder = self.home.join(name);
+        let branch = name.replace(|letter: char| !letter.is_ascii_alphanumeric(), "-");
         self.git(
             &self.main,
-            &["worktree", "add", "-q", "--orphan", "-b", name, text(&folder)],
+            &["worktree", "add", "-q", "--orphan", "-b", &branch, text(&folder)],
         );
         folder
     }

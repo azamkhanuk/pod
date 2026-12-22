@@ -8,7 +8,7 @@ use crate::judge::refusal_of_text;
 use crate::reader::{Opening, TooDeep};
 use crate::refusal;
 use crate::rules::{self, Refusal};
-use crate::session::bounds_in_force;
+use crate::session::{bounds_in_force, put_back};
 
 #[derive(Debug, Default, PartialEq)]
 pub struct Answer {
@@ -26,15 +26,19 @@ pub fn answer(raw: &[u8], project: Option<String>, started_in: Option<String>) -
     let Some(run) = bounds_in_force(&folders) else {
         return Answer::default();
     };
+    let hook_put_back = put_back(&run);
     let Some(call) = call else {
         return denied(&run.marker(), refusal::NOT_A_CALL);
     };
     match call.get("hook_event_name").and_then(Value::as_str) {
         Some("SessionStart") => bounds_given(&run.marker()),
-        Some("PreToolUse") => match why_refused(move || refusal_of_call(&call)) {
-            Some(why) => denied(&run.marker(), &why),
-            None => Answer::default(),
-        },
+        Some("PreToolUse") => {
+            let why = match hook_put_back {
+                Ok(()) => why_refused(move || refusal_of_call(&call)),
+                Err(problem) => Some(refusal::of_a_push_hook_not_put_back(&problem)),
+            };
+            why.map_or_else(Answer::default, |why| denied(&run.marker(), &why))
+        }
         _ => Answer::default(),
     }
 }
