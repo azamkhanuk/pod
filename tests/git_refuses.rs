@@ -98,6 +98,9 @@ fn set_leaves_its_hooks_its_config_and_one_include_however_often_it_is_run() {
     assert_eq!(named.trim(), text(&tree.git_folder().join("pod-hooks")));
     assert_eq!(names_in(&tree.git_folder().join("pod-hooks")).len(), 28);
     assert_eq!(tree.says(INCLUDE), ["worktrees/side/pod-bounds.gitconfig"]);
+    let config = fs::read_to_string(tree.shared_config()).unwrap();
+    let include = "\n[includeIf \"gitdir:./worktrees/side\"]\n\tpath = worktrees/side/pod-bounds.gitconfig\n";
+    assert!(config.ends_with(include), "{config}");
 }
 
 #[test]
@@ -382,4 +385,42 @@ fn a_second_set_that_is_refused_leaves_the_bounds_the_first_one_set() {
         assert_eq!(tree.left_by_set(), LEFT);
         assert_eq!(fs::read_to_string(tree.marker()).unwrap(), STANDING_TEXT);
     }
+}
+
+#[test]
+fn a_second_set_that_is_undone_keeps_its_include_and_what_another_program_wrote_meanwhile() {
+    let tree = Tree::bounded();
+    tree.git(&tree.main, &["config", GONE, "worktrees/gone/pod-bounds.gitconfig"]);
+    let path = tree.path_with_a_stand_in_git(&format!(
+        "case \"$*\" in *--git-path*) printf '# meanwhile\\n' >> '{}'; echo /elsewhere; exit 0;; esac",
+        text(&tree.shared_config())
+    ));
+    let answer = tree.set(&tree.side, "Later words.\n").with("PATH", path).run();
+    assert_eq!(answer.code, Some(1));
+    assert_eq!(tree.says(INCLUDE).len(), 1);
+    assert!(
+        fs::read_to_string(tree.shared_config())
+            .unwrap()
+            .ends_with("# meanwhile\n")
+    );
+}
+
+#[test]
+fn set_refuses_a_folder_that_shares_the_git_folder_of_its_repository() {
+    let tree = Tree::unbounded();
+    let before = fs::read(tree.shared_config()).unwrap();
+    let plain = tree.home.join("plain");
+    fs::create_dir(&plain).unwrap();
+    fs::write(plain.join(".git"), "gitdir: ../main/.git\n").unwrap();
+    let why = format!(
+        "git names {0}/.git/hooks as the hooks folder of {1} and",
+        text(&tree.main),
+        text(&plain)
+    );
+    assert_nothing_was_set(&tree, tree.set(&plain, STANDING_TEXT).run(), &before, &why);
+    assert!(
+        !names_in(&tree.main.join(".git"))
+            .iter()
+            .any(|name| name.starts_with("pod-"))
+    );
 }

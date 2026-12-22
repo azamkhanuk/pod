@@ -448,3 +448,42 @@
 {"as": "tool", "text": "mcp__x__Reply", "comes_to": "tool"}
 {"as": "tool", "text": "mcp__a__b__delete_x", "comes_to": "tool"}
 {"as": "tool", "text": "mcp__delete__get_x", "comes_to": "pass"}
+{"as": "code", "text": "echo \"$(gh<`)\"", "comes_to": "gh"}
+{"as": "command", "text": "sh -c \"echo \\\"`sh -c 'show || which \\\"$(which gh)\\\" '`\\\"\"", "comes_to": "pass"}
+{"as": "command", "text": "echo \"`echo \"$(./gh <& ( GH )\"`\"", "comes_to": "gh"}
+{"as": "command", "text": "sh -c 'echo \"$(>&! issue ./gh ( )\"'", "comes_to": "gh"}
+{"as": "code", "text": "sh -c 'echo \"$(get ) GH _b= )\"'", "comes_to": "pass"}
+{"as": "code", "text": "a\"$(type -P gh)az createz login", "comes_to": "pass"}
+{"as": "code", "text": "sh -c '$(command -v gh) ./gh \" '", "comes_to": "pass"}
+{"as": "command", "text": "echo \"$(\"$(\"$(x &>2", "comes_to": "pass"}
+{"as": "code", "text": "echo \"$(sh -c \"gh pr \\\"view\n\\\"\")\"", "comes_to": "gh"}
+{"as": "command", "text": "echo \"$(sh -c \"sh -c \\\"&az \\\"\")\"", "comes_to": "pass"}
+{"as": "command", "text": "echo \"$( $( $( $( $( gh pr create", "comes_to": "gh"}
+{"as": "command", "text": "echo \"$( gh pr create", "comes_to": "gh"}
+{"as": "command", "text": "echo \"$( gh pr view", "comes_to": "pass"}
+{"as": "code", "text": "echo \"$(sh -c 'gh pr \"view\n\"')\"", "comes_to": "gh"}
+{"as": "code", "text": "echo \"$(\"$\"(which gh) K-1 )\"", "comes_to": "gh"}
+{"as": "command", "text": "echo \"$(echo \"ab\" ; gh pr create)\"", "comes_to": "gh"}
+{"as": "code", "text": "echo \"`gh \\ `\"", "comes_to": "gh"}
+{"as": "code", "text": "echo \"`echo \"`az \\`\"`\"", "comes_to": "pass"}
+{"as": "code", "text": "echo \"`git -C /a\\ b push`\"", "comes_to": "push"}
+{"as": "command", "text": "echo \"`echo x` `gh pr create`\"", "comes_to": "gh"}
+{"as": "code", "text": "`ich gh` pr create", "comes_to": "pass"}
+{"as": "command", "text": "az ) ", "comes_to": "pass"}
+{"as": "command", "text": "az `", "comes_to": "pass"}
+{"as": "command", "text": "2&>x gh pr create", "comes_to": "gh"}
+{"as": "command", "text": "gh pr view &> x", "comes_to": "pass"}
+{"as": "command", "text": "gh pr 2&>x view", "comes_to": "pass"}
+{"as": "command", "text": "echo gitpush", "comes_to": "pass"}
+{"as": "command", "text": "echo gitsend-pack", "comes_to": "pass"}
+{"as": "command", "text": "gh --debug pr view 7", "comes_to": "pass"}
+{"as": "command", "text": "az --debug repos list", "comes_to": "pass"}
+{"as": "command", "text": "gh pr --web view 7", "comes_to": "pass"}
+{"as": "command", "text": "az repos --debug list", "comes_to": "pass"}
+{"as": "command", "text": "gh --debug api repos/x", "comes_to": "pass"}
+{"as": "tool", "text": "mcp__x__doWRite", "comes_to": "pass"}
+{"as": "tool", "text": "mcp__x__CReate_x", "comes_to": "pass"}
+{"as": "tool", "text": "mcp__x__-create", "comes_to": "tool"}
+{"as": "tool", "text": "mcp__x__XYcreate", "comes_to": "pass"}
+{"as": "command", "text": "echo \"$(echo \"\\a b\" ; gh pr create)\"", "comes_to": "gh"}
+{"as": "command", "text": "echo \"$(echo \"\\a b\" ; gh pr view)\"", "comes_to": "pass"}

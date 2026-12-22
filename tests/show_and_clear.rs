@@ -161,12 +161,13 @@ fn clear_removes_nothing_where_the_include_cannot_be_taken_out() {
 
 #[test]
 fn clear_removes_nothing_where_git_still_reads_the_include_and_will_not_unset_it() {
-    for (said, why) in [
-        ("", "git config exited 5"),
-        ("echo 'broken on purpose' >&2; ", "(broken on purpose)"),
+    for (end, why) in [
+        ("exit 5", "(git config exited 5)"),
+        ("echo 'broken on purpose' >&2; exit 5", "(broken on purpose)"),
+        ("kill -9 $$", "(git config exited -1)"),
     ] {
         let tree = Tree::bounded();
-        let script = format!("case \"$*\" in *--unset-all*) {said}exit 5;; *\"--get include\"*) exit 0;; esac");
+        let script = format!("case \"$*\" in *--unset-all*) {end};; *\"--get include\"*) exit 0;; esac");
         let path = tree.path_with_a_stand_in_git(&script);
         let answer = tree.clear(&tree.side).with("PATH", path).run();
         assert_eq!(answer.code, Some(1));

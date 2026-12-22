@@ -26,10 +26,6 @@ pub fn is_folder(path: &str) -> bool {
     fs::metadata(path).is_ok_and(|found| found.is_dir())
 }
 
-pub fn is_link(path: &str) -> bool {
-    fs::symlink_metadata(path).is_ok_and(|found| found.is_symlink())
-}
-
 pub fn is_there(path: &str) -> bool {
     fs::symlink_metadata(path).is_ok()
 }
@@ -37,7 +33,7 @@ pub fn is_there(path: &str) -> bool {
 pub fn join(folder: &str, name: &str) -> String {
     if name.starts_with('/') {
         name.to_string()
-    } else if folder.is_empty() || folder.ends_with('/') {
+    } else if folder.ends_with('/') {
         format!("{folder}{name}")
     } else {
         format!("{folder}/{name}")
@@ -45,24 +41,20 @@ pub fn join(folder: &str, name: &str) -> String {
 }
 
 pub fn tidied(path: &str) -> String {
-    let root = match path.len() - path.trim_start_matches('/').len() {
-        0 => "",
-        2 => "//",
-        _ => "/",
+    let root = if path.starts_with("//") && !path.starts_with("///") {
+        "//"
+    } else {
+        "/"
     };
-    let mut kept: Vec<&str> = Vec::new();
+    let mut kept = Vec::new();
     for part in path.split('/') {
         match part {
             "" | "." => {}
-            ".." if kept.last().is_some_and(|last| *last != "..") => {
-                kept.pop();
-            }
-            ".." if !root.is_empty() => {}
+            ".." => drop(kept.pop()),
             _ => kept.push(part),
         }
     }
-    let path = format!("{root}{}", kept.join("/"));
-    if path.is_empty() { ".".to_string() } else { path }
+    format!("{root}{}", kept.join("/"))
 }
 
 pub fn absolute(path: &str) -> io::Result<String> {
@@ -71,10 +63,6 @@ pub fn absolute(path: &str) -> io::Result<String> {
     }
     let here = std::env::current_dir()?;
     Ok(tidied(&join(&here.to_string_lossy(), path)))
-}
-
-pub fn name_part_of(path: &str) -> &str {
-    path.rsplit('/').next().unwrap_or_default()
 }
 
 pub fn folder_of(path: &str) -> &str {
@@ -93,7 +81,7 @@ pub fn real(path: &str) -> String {
         }
         there = folder_of(there).trim_end_matches('/');
     }
-    absolute(path).unwrap_or_else(|_| tidied(path))
+    absolute(path).unwrap_or_else(|_| path.to_string())
 }
 
 pub fn read_text(path: &str) -> io::Result<String> {
@@ -110,10 +98,7 @@ pub fn naming(path: &str) -> impl Fn(io::Error) -> io::Error {
 }
 
 pub fn replace_with_a_script(path: &str, text: &str) -> io::Result<()> {
-    let own_copy = join(
-        folder_of(path),
-        &format!(".pod-{}-{}", std::process::id(), name_part_of(path)),
-    );
+    let own_copy = join(folder_of(path), &format!(".pod-{}", std::process::id()));
     let written = fs::write(&own_copy, text)
         .and_then(|()| fs::set_permissions(&own_copy, Permissions::from_mode(0o755)))
         .and_then(|()| fs::rename(&own_copy, path))
@@ -125,11 +110,67 @@ pub fn replace_with_a_script(path: &str, text: &str) -> io::Result<()> {
 }
 
 pub fn remove(path: &str) -> io::Result<()> {
-    if is_folder(path) && !is_link(path) {
+    if is_folder(path) {
         fs::remove_dir_all(path).map_err(naming(path))
     } else if is_there(path) {
         fs::remove_file(path).map_err(naming(path))
     } else {
         Ok(())
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn a_path_is_joined_tidied_and_cut_as_text() {
+        for (folder, name, joined) in [
+            ("/a", "b", "/a/b"),
+            ("/a/", "b", "/a/b"),
+            ("/", "b", "/b"),
+            ("/a", "/b", "/b"),
+            ("/a", "", "/a/"),
+        ] {
+            assert_eq!(join(folder, name), joined);
+        }
+        for (path, tidy) in [
+            ("/", "/"),
+            ("//", "//"),
+            ("///", "/"),
+            ("/a/", "/a"),
+            ("//a//b", "//a/b"),
+            ("///a", "/a"),
+            ("/a/./b", "/a/b"),
+            ("/a/../b", "/b"),
+            ("/../a", "/a"),
+            ("/a/b/../../c", "/c"),
+            ("/a/...", "/a/..."),
+        ] {
+            assert_eq!(tidied(path), tidy);
+        }
+        for (path, folder) in [
+            ("/a/b", "/a"),
+            ("/a", "/"),
+            ("/", "/"),
+            ("//", "//"),
+            ("a", ""),
+            ("a/b", "a"),
+            ("/a//b", "/a"),
+            ("//a", "//"),
+        ] {
+            assert_eq!(folder_of(path), folder);
+        }
+    }
+
+    #[test]
+    fn the_real_path_of_what_is_not_there_is_that_of_the_nearest_folder_that_is() {
+        assert_eq!(real("/tmp"), "/private/tmp");
+        assert_eq!(real("/tmp/no such/folder/"), "/private/tmp/no such/folder");
+        assert_eq!(real("/no such/folder"), "/no such/folder");
+        assert_eq!(real("/"), "/");
+        let here = std::env::current_dir().unwrap();
+        assert_eq!(real("no such"), format!("{}/no such", here.to_str().unwrap()));
+        assert_eq!(real("src"), format!("{}/src", here.to_str().unwrap()));
     }
 }

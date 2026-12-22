@@ -272,8 +272,8 @@ impl Tree {
             .lines()
             .rfind(|path| !path.is_empty() && *path != self.run.hooks());
         let theirs = match named {
-            Some(named) if listed.code == 0 => join(&self.root, named),
-            _ => join(common, "hooks"),
+            Some(named) => join(&self.root, named),
+            None => join(common, "hooks"),
         };
         let Ok(entries) = fs::read_dir(&theirs) else {
             return Ok(Vec::new());
@@ -393,7 +393,7 @@ fn rewrite(path: &str, change: impl FnOnce(&[u8]) -> Vec<u8>) -> Result<(Vec<u8>
             _ => Problem::Failed(naming(&lock)(error)),
         })?;
     let rewritten = rewrite_through(held, &lock, &path, change);
-    if is_there(&lock) && !rewritten.as_ref().is_ok_and(|(before, after)| before != after) {
+    if !rewritten.as_ref().is_ok_and(|(before, after)| before != after) {
         fs::remove_file(&lock).map_err(naming(&lock))?;
     }
     Ok(rewritten.map_err(naming(&path))?)

@@ -2,7 +2,7 @@ mod common;
 
 use std::fs;
 
-use common::{Answer, STANDING_TEXT, Scratch, Start, Tree, names_in, path_of_a_session, text};
+use common::{Answer, STANDING_TEXT, Scratch, Start, Tree, names_in, path_of_a_session, set_mode, text};
 
 #[test]
 fn set_writes_the_text_in_the_work_trees_git_folder_and_says_where() {
@@ -62,6 +62,18 @@ fn a_git_file_that_cannot_be_read_is_said_by_each_command() {
         tree.set(&tree.side, STANDING_TEXT).run(),
         "is no git work tree, so nothing was set",
     );
+}
+
+#[test]
+fn a_git_file_this_user_may_not_open_is_as_good_as_none() {
+    let tree = Tree::bounded();
+    set_mode(&tree.side.join(".git"), 0);
+    assert_refused(
+        tree.set(&tree.side, STANDING_TEXT).run(),
+        "is no git work tree, so nothing was set",
+    );
+    assert_eq!(tree.show(&tree.side).run().printed, "not bounded\n");
+    assert!(tree.clear(&tree.side).run().is_silent());
 }
 
 #[test]

@@ -78,8 +78,9 @@ fn substitutions_in(text: &str) -> Vec<&str> {
             }
             depth == 0
         });
-        found.push(&rest[..close.unwrap_or(rest.len())]);
-        rest = &rest[close.map_or(rest.len(), |close| close + 1)..];
+        let end = close.unwrap_or(rest.len());
+        found.push(&rest[..end]);
+        rest = &rest[end..];
     }
     found.extend(text.split('`').skip(1).step_by(2));
     found
@@ -296,10 +297,7 @@ impl<'a> Reader<'a> {
                     self.pass_over(['&', '|']);
                 }
                 '>' => self.redirect_out(),
-                '&' if self.long_signs && next == Some('>') => {
-                    self.at += 1;
-                    self.redirect_out();
-                }
+                '&' if self.long_signs && next == Some('>') => self.here.redirect(),
                 ' ' | '\t' => self.here.close_word(),
                 '\n' if !self.outer.is_empty() => self.here.close_word(),
                 ';' | '&' | '|' | '\n' => self.close_command(),
