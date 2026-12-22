@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.1.1
+
+- pod is under the MIT licence.
+- A refusal says to tell the owner what was refused, and no longer names a coordinator.
+
 ## 0.1.0
 
 - pod is a Claude Code plugin, installed from the `azamkhanuk` marketplace with context-central beside it. It writes nothing into your settings.
