@@ -3,7 +3,7 @@ import subprocess
 import unittest
 
 from helpers import (
-    COMMANDS,
+    PROGRAM,
     STANDING_TEXT,
     blob,
     bounded_tree,
@@ -254,7 +254,7 @@ class WhereSetRefuses(unittest.TestCase):
         before = shared_config(main)
         nothing = home / "no-programs"
         nothing.mkdir()
-        result = set_bounds(home, side, text, extra={"PATH": str(nothing) + os.pathsep + str(COMMANDS)})
+        result = set_bounds(home, side, text, extra={"PATH": str(nothing) + os.pathsep + str(PROGRAM.parent)})
         self.assertEqual(result.returncode, 1)
         self.assertIn("`git` could not be started", result.stderr)
         self.assertIn("nothing was set", result.stderr)

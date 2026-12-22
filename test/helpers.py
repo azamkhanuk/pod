@@ -7,9 +7,9 @@ from pathlib import Path
 
 REPO = Path(__file__).resolve().parent.parent
 PYTHON = "/usr/bin/python3"
-BUILT = os.environ.get("POD_BOUNDS_PROGRAM")
-PROGRAM = [str(Path(BUILT).resolve())] if BUILT else [PYTHON, "-I", str(REPO / "hooks" / "pod-bounds.py")]
-COMMANDS = Path(BUILT).resolve().parent if BUILT else REPO / "bin"
+if "POD_BOUNDS_PROGRAM" not in os.environ:
+    subprocess.run(["cargo", "build", "--quiet", "--locked"], cwd=REPO, check=True)
+PROGRAM = Path(os.environ.get("POD_BOUNDS_PROGRAM", REPO / "target" / "debug" / "pod-bounds")).resolve()
 STANDING_TEXT = "The bounds of this run.\nMake local commits only.\n"
 
 
@@ -20,14 +20,14 @@ def scratch(test):
 
 
 def environment(home, extra=None):
-    env = {"PATH": os.environ["PATH"] + os.pathsep + str(COMMANDS), "HOME": str(home)}
+    env = {"PATH": os.environ["PATH"] + os.pathsep + str(PROGRAM.parent), "HOME": str(home)}
     env.update(extra or {})
     return env
 
 
 def run_program(home, args=(), stdin="", cwd=None, extra=None, timeout=60):
     result = subprocess.run(
-        [*PROGRAM, *args],
+        [PROGRAM, *args],
         input=stdin if isinstance(stdin, bytes) else stdin.encode(),
         capture_output=True,
         cwd=str(cwd or home),
@@ -44,7 +44,7 @@ def run_program_in_a_removed_folder(home, stdin, extra=None):
     gone.mkdir()
     started_there = 'cd "$1" && rmdir "$1" && shift && exec "$@"'
     result = subprocess.run(
-        ["/bin/sh", "-c", started_there, "sh", str(gone), *PROGRAM],
+        ["/bin/sh", "-c", started_there, "sh", str(gone), PROGRAM],
         input=stdin.encode(),
         capture_output=True,
         cwd=str(home),
@@ -86,7 +86,7 @@ def path_with_a_stand_in_git(home, script):
     stand_in = folder / "git"
     stand_in.write_text("#!/bin/sh\n" + script + '\nexec "' + shutil.which("git") + '" "$@"\n')
     stand_in.chmod(0o755)
-    return os.pathsep.join([str(folder), os.environ["PATH"], str(COMMANDS)])
+    return os.pathsep.join([str(folder), os.environ["PATH"], str(PROGRAM.parent)])
 
 
 def make_remote(home, main):

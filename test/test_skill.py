@@ -74,7 +74,7 @@ class WhatTheTextsName(unittest.TestCase):
         self.assertTrue(named)
         for command in sorted(named):
             with self.subTest(command=command):
-                result = subprocess.run([*PROGRAM, command, "--help"], capture_output=True, text=True)
+                result = subprocess.run([PROGRAM, command, "--help"], capture_output=True, text=True)
                 self.assertEqual(result.returncode, 0, result.stderr)
 
     @unittest.skipUnless(shutil.which("context-central"), "the plugin's command is not on the path")

@@ -6,6 +6,7 @@ import subprocess
 import unittest
 
 from helpers import (
+    PROGRAM,
     REPO,
     STANDING_TEXT,
     bounded_tree,
@@ -17,13 +18,15 @@ from helpers import (
     shell_call,
 )
 
-SHIPPED = (".claude-plugin", "bin", "hooks", "skills")
+SHIPPED = (".claude-plugin", "hooks", "skills")
 
 
 def installed_copy(home):
-    root = home / "plugin cache" / "pod" / "0.1.0"
+    root = home / "plugin cache" / "pod" / "0.2.0"
     for folder in SHIPPED:
         shutil.copytree(REPO / folder, root / folder)
+    (root / "bin").mkdir()
+    shutil.copy2(PROGRAM, root / "bin" / "pod-bounds")
     return root
 
 
@@ -57,6 +60,12 @@ class ThePlugin(unittest.TestCase):
             self.assertTrue(re.fullmatch(before["matcher"], tool), tool)
         self.assertEqual(start["matcher"].split("|"), ["startup", "resume", "clear", "compact"])
 
+    def test_the_hooks_start_the_built_program_with_no_shell(self):
+        for event in ("PreToolUse", "SessionStart"):
+            entry, = hooks_of(REPO, event)
+            hook, = entry["hooks"]
+            self.assertEqual((hook["type"], hook["command"], hook["args"]), ("command", "${CLAUDE_PLUGIN_ROOT}/bin/pod-bounds", []))
+
     def test_an_installed_copy_refuses_a_push_in_a_bounded_work_tree_and_passes_a_read(self):
         home, _, side = bounded_tree(self)
         root = installed_copy(home)
@@ -80,9 +89,11 @@ class ThePlugin(unittest.TestCase):
         self.assertEqual(run_command(home, root, "clear", "--worktree", str(side)).returncode, 0)
         self.assertEqual(run_command(home, root, "show", "--worktree", str(side)).stdout.strip(), "not bounded")
 
-    def test_the_command_is_kept_in_git_as_a_file_that_can_be_run(self):
-        listed = subprocess.run(["git", "-C", str(REPO), "ls-files", "-s", "bin"], capture_output=True, text=True).stdout
-        self.assertEqual([line.split()[0] for line in listed.splitlines()], ["100755"])
+    def test_the_built_program_is_kept_out_of_the_source(self):
+        listed = subprocess.run(["git", "-C", str(REPO), "ls-files", "bin"], capture_output=True, text=True).stdout
+        self.assertEqual(listed, "")
+        ignored = subprocess.run(["git", "-C", str(REPO), "check-ignore", "bin/pod-bounds"], capture_output=True, text=True).stdout
+        self.assertEqual(ignored.strip(), "bin/pod-bounds")
 
 
 if __name__ == "__main__":

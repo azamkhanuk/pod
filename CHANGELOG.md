@@ -1,5 +1,12 @@
 # Changelog
 
+## 0.2.0
+
+- pod needs a Mac with Apple silicon, an M1 or later. On an Intel Mac its program does not start.
+- The program that holds the bounds is written in Rust and comes ready built. It judges a call in about 5 milliseconds, where it took about 90, and pod no longer needs Python.
+- A work tree that 0.1.1 bounded stays bounded, and either version shows and clears what the other set.
+- A push that a letter outside ASCII touches, as in `git pushé`, is refused in a bounded work tree, and so is a command with more than 400 substitutions nested in quotes.
+
 ## 0.1.1
 
 - pod is under the MIT licence.

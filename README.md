@@ -8,7 +8,7 @@ It works best when the work already has a work item in context-central.
 
 ## Install
 
-pod is a Claude Code plugin for macOS. It needs git and `/usr/bin/python3`, which both come with `xcode-select --install`.
+pod is a Claude Code plugin for Macs with Apple silicon, which are the M1 and later. On an Intel Mac its program does not start. It needs git, which comes with `xcode-select --install`.
 
 ```sh
 claude plugin marketplace add azamkhanuk/claude-plugins
@@ -35,6 +35,10 @@ When it is done, check the commits and type `ship` to push them.
 claude plugin marketplace update azamkhanuk
 claude plugin update pod@azamkhanuk
 ```
+
+## Build
+
+`scripts/build.sh` builds the program into `bin/`, and `scripts/release.sh` puts a release of it on the `release` branch and pushes nothing. Both need Rust, from [rustup](https://rustup.rs).
 
 ## If you installed pod with `install.sh`
 

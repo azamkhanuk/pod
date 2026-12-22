@@ -6,11 +6,8 @@
         "hooks": [
           {
             "type": "command",
-            "command": "/usr/bin/python3",
-            "args": [
-              "-I",
-              "${CLAUDE_PLUGIN_ROOT}/hooks/pod-bounds.py"
-            ]
+            "command": "${CLAUDE_PLUGIN_ROOT}/bin/pod-bounds",
+            "args": []
           }
         ]
       }
@@ -21,11 +18,8 @@
         "hooks": [
           {
             "type": "command",
-            "command": "/usr/bin/python3",
-            "args": [
-              "-I",
-              "${CLAUDE_PLUGIN_ROOT}/hooks/pod-bounds.py"
-            ]
+            "command": "${CLAUDE_PLUGIN_ROOT}/bin/pod-bounds",
+            "args": []
           }
         ]
       }
