@@ -4,6 +4,7 @@ use std::io;
 use crate::disk::{RUN, is_allowed, join, naming, replace_with_a_script};
 use crate::refusal;
 
+pub const CONFIG: &str = "pod-bounds.gitconfig";
 const PUSH_HOOK: &str = "pre-push";
 pub const PASSED_THROUGH: [&str; 27] = [
     "applypatch-msg",
@@ -44,12 +45,16 @@ impl RunFolder {
         RunFolder { git_folder }
     }
 
+    pub fn git_folder(&self) -> &str {
+        &self.git_folder
+    }
+
     pub fn marker(&self) -> String {
         join(&self.git_folder, "pod-bounds.md")
     }
 
     pub fn config(&self) -> String {
-        join(&self.git_folder, "pod-bounds.gitconfig")
+        join(&self.git_folder, CONFIG)
     }
 
     pub fn hooks(&self) -> String {

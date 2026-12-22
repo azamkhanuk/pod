@@ -5,7 +5,9 @@ use std::os::unix::fs::MetadataExt;
 use std::path::Path;
 use std::process::Command;
 
-use common::{Answer, STANDING_TEXT, Start, Tree, mode_of, output_of, session_start, set_mode, shell_call, text};
+use common::{
+    Answer, STANDING_TEXT, Start, Tree, mode_of, names_in, output_of, session_start, set_mode, shell_call, text,
+};
 
 const HOOKS_OF_GIT: [&str; 28] = [
     "applypatch-msg",
@@ -47,15 +49,6 @@ fn tree_bound_by_git() -> Tree {
 
 fn read_call(tree: &Tree) -> Answer {
     Start::hook(&tree.home, shell_call(&tree.side, "git status")).run()
-}
-
-fn names_in(folder: &Path) -> Vec<String> {
-    let mut names: Vec<String> = fs::read_dir(folder)
-        .unwrap()
-        .map(|entry| entry.unwrap().file_name().into_string().unwrap())
-        .collect();
-    names.sort();
-    names
 }
 
 fn push_hook_text(marker: &Path) -> String {

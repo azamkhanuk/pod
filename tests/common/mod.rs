@@ -212,6 +212,70 @@ impl Tree {
         folder
     }
 
+    pub fn bounded() -> Tree {
+        let tree = Tree::unbounded();
+        let answer = tree.set(&tree.side, STANDING_TEXT).run();
+        assert_eq!(answer.code, Some(0), "{answer:?}");
+        tree
+    }
+
+    pub fn set(&self, folder: &Path, words: impl AsRef<[u8]>) -> Start {
+        let file = self.home.join("standing.md");
+        fs::write(&file, words).unwrap();
+        self.command(&["set", "--worktree", text(folder), "--text-file", text(&file)])
+    }
+
+    pub fn show(&self, folder: &Path) -> Start {
+        self.command(&["show", "--worktree", text(folder)])
+    }
+
+    pub fn clear(&self, folder: &Path) -> Start {
+        self.command(&["clear", "--worktree", text(folder)])
+    }
+
+    pub fn command(&self, words: &[&str]) -> Start {
+        Start::command(&self.home, words)
+    }
+
+    pub fn left_by_set(&self) -> Vec<String> {
+        let mut names = names_in(&self.git_folder());
+        names.retain(|name| name.starts_with("pod-") || name.starts_with(".pod-"));
+        names
+    }
+
+    pub fn shared_config(&self) -> PathBuf {
+        self.main.join(".git/config")
+    }
+
+    pub fn says(&self, key: &str) -> Vec<String> {
+        let answer = self.try_git(&self.main, &["config", "--get-all", key], "");
+        answer.printed.lines().map(str::to_string).collect()
+    }
+
+    pub fn with_another_hooks_folder(&self) -> PathBuf {
+        let theirs = self.home.join("their-hooks");
+        self.git(&self.main, &["config", "extensions.worktreeConfig", "true"]);
+        self.git(&self.side, &["config", "--worktree", "core.hooksPath", text(&theirs)]);
+        theirs
+    }
+
+    pub fn path_with_a_stand_in_git(&self, script: &str) -> OsString {
+        let folder = self.home.join("stand-in");
+        fs::create_dir(&folder).unwrap();
+        let path = path_of_a_session();
+        let git = std::env::split_paths(&path)
+            .map(|folder| folder.join("git"))
+            .find(|git| git.exists())
+            .unwrap();
+        fs::write(
+            folder.join("git"),
+            format!("#!/bin/sh\n{script}\nexec '{}' \"$@\"\n", text(&git)),
+        )
+        .unwrap();
+        set_mode(&folder.join("git"), 0o755);
+        std::env::join_paths([folder].into_iter().chain(std::env::split_paths(&path))).unwrap()
+    }
+
     pub fn git_folder(&self) -> PathBuf {
         self.git_folder_of("side")
     }
@@ -236,6 +300,15 @@ impl Tree {
         command.env("PATH", path_of_a_session()).env("HOME", &*self.home);
         Answer::of(output_of(&mut command, input.as_bytes()))
     }
+}
+
+pub fn names_in(folder: &Path) -> Vec<String> {
+    let entries = fs::read_dir(folder).unwrap();
+    let mut names: Vec<String> = entries
+        .map(|entry| entry.unwrap().file_name().into_string().unwrap())
+        .collect();
+    names.sort();
+    names
 }
 
 pub fn text(path: &Path) -> &str {

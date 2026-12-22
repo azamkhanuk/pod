@@ -1,3 +1,4 @@
+pub mod binding;
 pub mod command_line;
 pub mod disk;
 pub mod hook;

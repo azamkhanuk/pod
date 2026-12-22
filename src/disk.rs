@@ -3,6 +3,7 @@ use std::fs::{self, Permissions};
 use std::io::{self, ErrorKind};
 use std::os::unix::fs::PermissionsExt;
 
+pub const WRITE: c_int = 2;
 pub const RUN: c_int = 1;
 
 pub fn is_allowed(path: &str, mode: c_int) -> bool {
@@ -23,6 +24,10 @@ pub fn is_file(path: &str) -> bool {
 
 pub fn is_folder(path: &str) -> bool {
     fs::metadata(path).is_ok_and(|found| found.is_dir())
+}
+
+pub fn is_link(path: &str) -> bool {
+    fs::symlink_metadata(path).is_ok_and(|found| found.is_symlink())
 }
 
 pub fn is_there(path: &str) -> bool {
@@ -80,6 +85,17 @@ pub fn folder_of(path: &str) -> &str {
     }
 }
 
+pub fn real(path: &str) -> String {
+    let mut there = path.trim_end_matches('/');
+    while !there.is_empty() {
+        if let Ok(found) = fs::canonicalize(there) {
+            return tidied(&format!("{}{}", found.to_string_lossy(), &path[there.len()..]));
+        }
+        there = folder_of(there).trim_end_matches('/');
+    }
+    absolute(path).unwrap_or_else(|_| tidied(path))
+}
+
 pub fn read_text(path: &str) -> io::Result<String> {
     let text = String::from_utf8(fs::read(path)?).map_err(|problem| io::Error::new(ErrorKind::InvalidData, problem))?;
     Ok(text.replace("\r\n", "\n").replace('\r', "\n"))
@@ -106,4 +122,14 @@ pub fn replace_with_a_script(path: &str, text: &str) -> io::Result<()> {
         let _ = fs::remove_file(&own_copy);
     }
     written
+}
+
+pub fn remove(path: &str) -> io::Result<()> {
+    if is_folder(path) && !is_link(path) {
+        fs::remove_dir_all(path).map_err(naming(path))
+    } else if is_there(path) {
+        fs::remove_file(path).map_err(naming(path))
+    } else {
+        Ok(())
+    }
 }
