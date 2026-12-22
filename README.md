@@ -45,3 +45,7 @@ Install the plugin, then run this from a checkout of this repository. It takes o
 ```
 
 Add `--config-dir <folder>` for a second Claude Code settings folder.
+
+## Licence
+
+[MIT](LICENSE).
