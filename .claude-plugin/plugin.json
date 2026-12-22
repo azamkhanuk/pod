@@ -1,12 +1,20 @@
 {
   "name": "pod",
   "version": "0.1.0",
-  "description": "Runs one piece of work from its ticket to finished local commits in one session, and keeps every push for you to ask for.",
+  "description": "Runs one piece of work through the context-central steps, from its ticket to finished local commits in one session, and keeps every push for you to ask for.",
   "author": {
     "name": "Azam Khan"
   },
   "homepage": "https://github.com/azamkhanuk/pod",
   "repository": "https://github.com/azamkhanuk/pod",
+  "keywords": [
+    "context-central",
+    "workflow",
+    "tickets",
+    "work-items",
+    "git",
+    "hooks"
+  ],
   "dependencies": [
     "context-central"
   ]
