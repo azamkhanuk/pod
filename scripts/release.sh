@@ -14,6 +14,7 @@ version_on() {
 
 [ "$(git branch --show-current)" = main ] || refuse "this checkout is not on main"
 [ -z "$(git status --porcelain)" ] || refuse "main has work that is not committed"
+source=$(git rev-parse main)
 git show-ref --quiet --verify refs/heads/release || refuse "there is no branch release here"
 if git worktree list --porcelain | grep -qxF "branch refs/heads/release"; then
   refuse "release is checked out in another work tree"
@@ -33,15 +34,18 @@ export POD_BOUNDS_PROGRAM
 cargo test --locked || refuse "the Rust tests fail against the built program"
 /usr/bin/python3 -m unittest discover -s test || refuse "the Python tests fail against the built program"
 
-folder=$(mktemp -d "${TMPDIR:-/tmp}/pod-release.XXXXXX")/release
+[ "$(git rev-parse main)" = "$source" ] && [ -z "$(git status --porcelain)" ] ||
+  refuse "main changed while the program was built and tried"
+
+folder=$(mktemp -d "${TMPDIR:-/tmp}/pod-release.XXXXXX")
 trap 'git worktree remove --force "$folder"' EXIT
 git worktree add --quiet --detach "$folder" release
-git -C "$folder" merge --quiet --no-ff --no-commit main || refuse "main could not be merged into release"
+git -C "$folder" merge --quiet --no-ff --no-commit "$source" || refuse "main could not be merged into release"
 mkdir -p "$folder/bin"
 cp bin/pod-bounds "$folder/bin/pod-bounds"
 git -C "$folder" add --force bin/pod-bounds
 git -C "$folder" commit --quiet -m "chore: release $new" || refuse "the release could not be committed"
-git branch --quiet --force release "$(git -C "$folder" rev-parse HEAD)"
+git -C "$folder" fetch --quiet . HEAD:release || refuse "the branch release could not be moved"
 trap - EXIT
 
 echo "release $new is committed on release, in $folder"

@@ -75,6 +75,7 @@ pub struct Start {
     folder: PathBuf,
     settings: Vec<(OsString, OsString)>,
     in_a_removed_folder: bool,
+    said_in: Option<PathBuf>,
 }
 
 impl Start {
@@ -91,6 +92,7 @@ impl Start {
             folder: home.to_path_buf(),
             settings: vec![("PATH".into(), path_of_a_session()), ("HOME".into(), home.into())],
             in_a_removed_folder: false,
+            said_in: None,
         }
     }
 
@@ -101,6 +103,11 @@ impl Start {
 
     pub fn in_a_removed_folder(mut self) -> Start {
         self.in_a_removed_folder = true;
+        self
+    }
+
+    pub fn saying_it_in(mut self, file: &Path) -> Start {
+        self.said_in = Some(file.to_path_buf());
         self
     }
 
@@ -128,15 +135,18 @@ impl Start {
             .current_dir(self.folder)
             .env_clear()
             .envs(self.settings);
-        Answer::of(output_of(&mut command, &self.input))
+        let said_in = self.said_in.map(|file| fs::File::create(file).unwrap());
+        command.stderr(said_in.map_or_else(Stdio::piped, Stdio::from));
+        Answer::of(output_with_what_it_says(&mut command, &self.input))
     }
 }
 
 pub fn output_of(command: &mut Command, input: &[u8]) -> Output {
-    command
-        .stdin(Stdio::piped())
-        .stdout(Stdio::piped())
-        .stderr(Stdio::piped());
+    output_with_what_it_says(command.stderr(Stdio::piped()), input)
+}
+
+fn output_with_what_it_says(command: &mut Command, input: &[u8]) -> Output {
+    command.stdin(Stdio::piped()).stdout(Stdio::piped());
     let mut child = command.spawn().unwrap();
     let _ = child.stdin.take().unwrap().write_all(input);
     child.wait_with_output().unwrap()

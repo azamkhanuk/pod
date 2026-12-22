@@ -33,7 +33,7 @@ pub fn set(folder: &str, text_file: &str) -> Result<String, String> {
     if !plugin_is_on() {
         return Err(PLUGIN_IS_OFF.to_string());
     }
-    let _until_set = tree.run.held_alone();
+    let _until_set = tree.run.held_alone(say_that_it_waits);
     let mut undo = Vec::new();
     tree.bind(&text, &mut undo).map_err(|problem| {
         for step in undo.into_iter().rev() {
@@ -67,7 +67,7 @@ pub fn clear(folder: &str) -> Result<(), String> {
         return Ok(());
     };
     let git_folder = tree.run.git_folder();
-    let _until_cleared = tree.run.held_alone();
+    let _until_cleared = tree.run.held_alone(say_that_it_waits);
     let left = [tree.run.hooks(), tree.run.config(), tree.run.marker()];
     if left.iter().any(|path| is_there(path)) && !is_allowed(git_folder, WRITE) {
         return Err(format!(
@@ -306,6 +306,10 @@ fn put_back_if_undone(path: &str, undo: &mut Vec<Step>) -> io::Result<()> {
         Err(problem) => return Err(naming(path)(problem)),
     }
     Ok(())
+}
+
+fn say_that_it_waits() {
+    eprintln!("pod-bounds: waits for another pod-bounds that is at work on this work tree");
 }
 
 fn plugin_is_on() -> bool {

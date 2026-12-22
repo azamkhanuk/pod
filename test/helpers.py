@@ -8,7 +8,7 @@ from pathlib import Path
 REPO = Path(__file__).resolve().parent.parent
 PYTHON = "/usr/bin/python3"
 if "POD_BOUNDS_PROGRAM" not in os.environ:
-    subprocess.run(["cargo", "build", "--quiet", "--locked"], cwd=REPO, check=True)
+    subprocess.run(["cargo", "build", "--quiet", "--locked", "--target-dir", "target"], cwd=REPO, check=True)
 PROGRAM = Path(os.environ.get("POD_BOUNDS_PROGRAM", REPO / "target" / "debug" / "pod-bounds")).resolve()
 STANDING_TEXT = "The bounds of this run.\nMake local commits only.\n"
 

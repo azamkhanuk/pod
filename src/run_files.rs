@@ -1,4 +1,4 @@
-use std::fs::{self, File};
+use std::fs::{self, File, TryLockError};
 use std::io;
 
 use crate::disk::{RUN, is_allowed, join, naming, replace_with_a_script};
@@ -49,9 +49,16 @@ impl RunFolder {
         &self.git_folder
     }
 
-    pub fn held_alone(&self) -> io::Result<File> {
+    pub fn held_alone(&self, before_a_wait: impl FnOnce()) -> io::Result<File> {
         let folder = File::open(&self.git_folder)?;
-        folder.lock()?;
+        match folder.try_lock() {
+            Ok(()) => {}
+            Err(TryLockError::WouldBlock) => {
+                before_a_wait();
+                folder.lock()?;
+            }
+            Err(TryLockError::Error(problem)) => return Err(problem),
+        }
         Ok(folder)
     }
 

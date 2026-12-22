@@ -48,8 +48,12 @@ pub fn bounds_in_force(folders: &[String]) -> Option<RunFolder> {
         .find(|run| is_file(&run.marker()))
 }
 
-pub fn put_back(run: &RunFolder) -> io::Result<()> {
+pub fn put_back(run: &RunFolder, before_a_wait: impl FnOnce()) -> io::Result<()> {
     if !is_file(&run.config()) || run.has_its_push_hook() {
+        return Ok(());
+    }
+    let _until_put_back = run.held_alone(before_a_wait);
+    if !is_file(&run.config()) {
         return Ok(());
     }
     run.write_push_hook()?;

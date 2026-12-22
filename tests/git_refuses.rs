@@ -1,11 +1,12 @@
 mod common;
 
-use std::fs;
+use std::fs::{self, File};
 use std::path::Path;
 use std::process::Command;
-use std::time::{Duration, Instant};
 
-use common::{Answer, STANDING_TEXT, Tree, mode_of, names_in, output_of, path_of_a_session, program, set_mode, text};
+use common::{
+    Answer, STANDING_TEXT, Start, Tree, mode_of, names_in, output_of, path_of_a_session, program, set_mode, text,
+};
 
 const INCLUDE: &str = "includeIf.gitdir:./worktrees/side.path";
 const GONE: &str = "includeIf.gitdir:./worktrees/gone.path";
@@ -456,37 +457,36 @@ fn a_second_set_that_fails_at_its_marker_or_after_it_leaves_the_text_of_the_firs
     }
 }
 
-#[test]
-fn a_set_waits_for_one_that_is_under_way_and_is_not_undone_with_it() {
-    let tree = Tree::unbounded();
-    let sign = |name: &str| tree.home.join(name);
-    let path = tree.path_with_a_stand_in_git(&format!(
-        "cd '{}'\ncase \"$WHO $*\" in\n\
-         first*--git-path*) touch first-is-in; until [ -e go ]; do sleep 0.02; done; echo /elsewhere; exit 0;;\n\
-         second*) touch second-is-in;;\nesac",
-        text(&tree.home)
-    ));
-    let start = |who| tree.set(&tree.side, STANDING_TEXT).with("PATH", &path).with("WHO", who);
-    let (first, second) = (start("first"), start("second"));
+fn while_the_git_folder_is_held(tree: &Tree, start: Start, meanwhile: impl FnOnce()) -> Answer {
+    let held = File::open(tree.git_folder()).unwrap();
+    held.lock().unwrap();
+    let said = tree.home.join("said");
+    fs::write(&said, "").unwrap();
+    let started = start.saying_it_in(&said);
     std::thread::scope(|scope| {
-        let first = scope.spawn(|| first.run());
-        while !sign("first-is-in").exists() && !first.is_finished() {
+        let waits = scope.spawn(|| started.run());
+        while !fs::read_to_string(&said).is_ok_and(|said| said.contains("waits for another")) && !waits.is_finished() {
             std::thread::yield_now();
         }
-        let second = scope.spawn(|| second.run());
-        let given_up = Instant::now() + Duration::from_secs(1);
-        while !sign("second-is-in").exists() && Instant::now() < given_up {
-            std::thread::yield_now();
-        }
-        while sign("second-is-in").exists() && !second.is_finished() {
-            std::thread::yield_now();
-        }
-        fs::write(sign("go"), "").unwrap();
-        assert_eq!(first.join().unwrap().code, Some(1));
-        assert_eq!(second.join().unwrap().code, Some(0));
+        meanwhile();
+        drop(held);
+        waits.join().unwrap()
+    })
+}
+
+#[test]
+fn set_and_clear_each_wait_for_one_that_is_under_way() {
+    let tree = Tree::unbounded();
+    let set = while_the_git_folder_is_held(&tree, tree.set(&tree.side, STANDING_TEXT), || {
+        assert!(tree.left_by_set().is_empty());
     });
+    assert_eq!(set.code, Some(0));
     assert_eq!(tree.left_by_set(), LEFT);
-    assert_eq!(tree.says(INCLUDE).len(), 1);
+    let clear = while_the_git_folder_is_held(&tree, tree.clear(&tree.side), || {
+        assert_eq!(tree.left_by_set(), LEFT);
+    });
+    assert_eq!(clear.code, Some(0));
+    assert!(tree.left_by_set().is_empty());
 }
 
 #[test]

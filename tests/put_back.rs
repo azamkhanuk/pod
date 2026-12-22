@@ -1,9 +1,12 @@
 mod common;
 
-use std::fs;
+use std::fs::{self, File};
 use std::os::unix::fs::MetadataExt;
 use std::path::Path;
 use std::process::Command;
+
+use pod_bounds::run_files::RunFolder;
+use pod_bounds::session::put_back;
 
 use common::{
     Answer, STANDING_TEXT, Start, Tree, mode_of, names_in, output_of, session_start, set_mode, shell_call, text,
@@ -217,6 +220,22 @@ fn calls_that_arrive_together_after_the_push_hook_was_changed_all_pass() {
         });
         assert_eq!(names_in(&hooks), HOOKS_OF_GIT);
     }
+}
+
+#[test]
+fn a_call_that_waited_for_clear_puts_no_hook_back() {
+    let tree = tree_bound_by_git();
+    let hooks = tree.git_folder().join("pod-hooks");
+    fs::remove_dir_all(&hooks).unwrap();
+    let held = File::open(tree.git_folder()).unwrap();
+    held.lock().unwrap();
+    let clear_ends = || {
+        fs::remove_file(tree.git_folder().join("pod-bounds.gitconfig")).unwrap();
+        drop(held);
+    };
+    put_back(&RunFolder::new(text(&tree.git_folder()).to_string()), clear_ends).unwrap();
+    assert!(!tree.git_folder().join("pod-bounds.gitconfig").exists());
+    assert!(!hooks.exists());
 }
 
 #[test]

@@ -4,7 +4,7 @@ use std::fs;
 use std::path::{Path, PathBuf};
 use std::process::Command;
 
-use common::{Answer, Scratch, mode_of, output_of, set_mode, text};
+use common::{Answer, Scratch, mode_of, names_in, output_of, set_mode, text};
 
 const REPO: &str = env!("CARGO_MANIFEST_DIR");
 
@@ -81,6 +81,11 @@ impl Checkout {
     fn commit(&self, message: &str) {
         self.git(&["add", "-A"]);
         self.git(&["commit", "-q", "-m", message]);
+    }
+
+    fn folders_of_a_release(&self) -> usize {
+        let names = names_in(&self.home);
+        names.iter().filter(|name| name.starts_with("pod-release.")).count()
     }
 
     fn built(&self) -> PathBuf {
@@ -180,7 +185,13 @@ fn a_release_is_one_commit_that_adds_the_program_and_is_not_pushed() {
 
 #[test]
 fn a_release_is_refused_and_the_branch_left_as_it_was() {
-    let cases: [(&str, Change); 11] = [
+    let cases: [(&str, Change); 13] = [
+        ("main changed while the program was built and tried", &|checkout| {
+            checkout.with_a_cargo("printf x > \"$made\"", "git commit -q --allow-empty -m meanwhile");
+        }),
+        ("main changed while the program was built and tried", &|checkout| {
+            checkout.with_a_cargo("printf x > \"$made\"", "echo more >> CHANGELOG.md");
+        }),
         ("there is no branch release here", &|checkout| {
             drop(checkout.git(&["branch", "-q", "-m", "release", "elsewhere"]))
         }),
@@ -225,7 +236,13 @@ fn a_release_is_refused_and_the_branch_left_as_it_was() {
     for (why, change) in cases {
         let checkout = Checkout::new();
         change(&checkout);
-        let branches = || checkout.git(&["for-each-ref", "--format=%(refname) %(objectname)"]);
+        let branches = || {
+            checkout.git(&[
+                "for-each-ref",
+                "--format=%(refname) %(objectname)",
+                "refs/heads/release",
+            ])
+        };
         let before = branches();
         let answer = checkout.run("scripts/release.sh", &[]);
         assert_eq!(answer.code, Some(1), "{why}: {answer:?}");
@@ -237,6 +254,7 @@ fn a_release_is_refused_and_the_branch_left_as_it_was() {
         );
         assert_eq!(branches(), before, "{why}");
         assert_eq!(checkout.git(&["worktree", "list"]).lines().count(), 1, "{why}");
+        assert_eq!(checkout.folders_of_a_release(), 0, "{why}");
     }
 }
 
@@ -250,7 +268,18 @@ fn a_release_that_cannot_be_put_on_its_branch_leaves_no_work_tree_behind() {
     for hook in ["pre-merge-commit", "pre-commit"] {
         set_mode(&unsigned.folder.join(".git/hooks").join(hook), 0o755);
     }
+    let moved = Checkout::new();
+    let takes_it = "[ -e ../taken ] || git worktree add -q ../taken release";
+    moved.write(
+        ".git/hooks/commit-msg",
+        &format!(
+            "#!/bin/sh\ncd '{}'\nunset GIT_DIR GIT_INDEX_FILE\n{takes_it}\n",
+            text(&moved.folder)
+        ),
+    );
+    set_mode(&moved.folder.join(".git/hooks/commit-msg"), 0o755);
     for (checkout, why, trees) in [
+        (moved, "the branch release could not be moved", 2),
         (taken, "release is checked out in another work tree", 2),
         (unsigned, "the release could not be committed", 1),
     ] {
@@ -265,5 +294,23 @@ fn a_release_that_cannot_be_put_on_its_branch_leaves_no_work_tree_behind() {
         );
         assert_eq!(checkout.git(&["rev-parse", "release"]), before, "{why}");
         assert_eq!(checkout.git(&["worktree", "list"]).lines().count(), trees, "{why}");
+        assert_eq!(checkout.folders_of_a_release(), 0, "{why}");
     }
+}
+
+#[test]
+fn a_commit_that_came_to_the_branch_release_meanwhile_is_kept() {
+    let checkout = Checkout::new();
+    checkout.write(
+        ".git/hooks/commit-msg",
+        "#!/bin/sh\nother=$(git commit-tree -p release -m other 'release^{tree}')\ngit update-ref refs/heads/release \"$other\"\n",
+    );
+    set_mode(&checkout.folder.join(".git/hooks/commit-msg"), 0o755);
+    let answer = checkout.run("scripts/release.sh", &[]);
+    assert_eq!(answer.code, Some(1), "{answer:?}");
+    assert!(
+        answer.said.contains("the branch release could not be moved"),
+        "{answer:?}"
+    );
+    assert_eq!(checkout.git(&["log", "-1", "--format=%s", "release"]).trim(), "other");
 }

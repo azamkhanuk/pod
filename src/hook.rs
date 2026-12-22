@@ -32,7 +32,7 @@ pub fn answer(raw: &[u8], project: Option<String>, started_in: Option<String>) -
     let Some(run) = bounds_in_force(&folders) else {
         return Answer::default();
     };
-    let hook_put_back = put_back(&run);
+    let hook_put_back = put_back(&run, || ());
     let Some(call) = call else {
         return denied(&run.marker(), refusal::NOT_A_CALL);
     };
