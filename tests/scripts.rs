@@ -20,7 +20,7 @@ impl Checkout {
     fn new() -> Checkout {
         let home = Scratch::new();
         let (folder, programs) = (home.join("a checkout"), home.join("programs"));
-        for made in ["scripts", ".claude-plugin", "test"] {
+        for made in ["scripts", ".claude-plugin"] {
             fs::create_dir_all(folder.join(made)).unwrap();
         }
         fs::create_dir(&programs).unwrap();
@@ -28,8 +28,7 @@ impl Checkout {
             fs::copy(Path::new(REPO).join(script), folder.join(script)).unwrap();
         }
         let checkout = Checkout { home, folder, programs };
-        checkout.write("test/test_nothing.py", "");
-        checkout.write(".gitignore", "target/\nbin/pod-bounds\n__pycache__/\n");
+        checkout.write(".gitignore", "target/\nbin/pod-bounds\n");
         checkout.describe("0.1.0");
         checkout.with_a_cargo("printf program > \"$made\"", "exit 0");
         checkout.git(&["init", "-q", "-b", "main"]);
@@ -185,10 +184,10 @@ fn a_release_is_one_commit_that_adds_the_program_and_is_not_pushed() {
 
 #[test]
 fn a_release_is_refused_and_the_branch_left_as_it_was() {
-    let cases: [(&str, Change); 14] = [
+    let cases: [(&str, Change); 13] = [
         ("release would differ from main by more than the program", &|checkout| {
             checkout.git(&["checkout", "-q", "release"]);
-            checkout.write("test/by_hand.py", "");
+            checkout.write("by-hand.txt", "");
             checkout.commit("by hand");
             checkout.git(&["checkout", "-q", "main"]);
         }),
@@ -225,12 +224,8 @@ fn a_release_is_refused_and_the_branch_left_as_it_was() {
         ("the program could not be built", &|checkout| {
             checkout.with_a_cargo("exit 7", "exit 0")
         }),
-        ("the Rust tests fail against the built program", &|checkout| {
+        ("the tests fail against the built program", &|checkout| {
             checkout.with_a_cargo("printf x > \"$made\"", "exit 7");
-        }),
-        ("the Python tests fail against the built program", &|checkout| {
-            checkout.write("test/test_nothing.py", "raise Exception('on purpose')\n");
-            checkout.commit("broken");
         }),
         ("main could not be merged into release", &|checkout| {
             checkout.git(&["switch", "-q", "release"]);

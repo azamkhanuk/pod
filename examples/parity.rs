@@ -9,8 +9,7 @@ use pod_bounds::reader::{Opening, TooDeep};
 use pod_bounds::rules::{Refusal, of_tool};
 use serde_json::{Value, json};
 
-const USAGE: &str =
-    "usage: parity rows <count> <seed> | parity judge <rows> | parity compare <rows> <python's> <rust's>";
+const USAGE: &str = "usage: parity rows <count> <seed> | parity judge <rows> | parity compare <rows> <outcomes before> <outcomes after>";
 const PIECES: &[&str] = &[
     "git",
     "Git",
@@ -295,57 +294,29 @@ fn outcome(read_as: &str, text: &str) -> &'static str {
     }
 }
 
-fn ruled_difference(row: &Value, rust: &str) -> Option<&'static str> {
-    let text = row["text"].as_str().unwrap_or_default();
-    let holds = |wanted: fn(char) -> bool| text.contains(|letter: char| !letter.is_ascii() && wanted(letter));
-    if row["as"] == "tool" {
-        match rust {
-            "tool" => Some("a server's tool that is not known to read"),
-            _ if text.contains("serena__") => Some("a tool of Serena, which changes only this Mac"),
-            _ => None,
-        }
-    } else if rust == "push" && holds(char::is_alphanumeric) {
-        Some("a push that a letter from outside ASCII touches")
-    } else if holds(char::is_numeric) {
-        Some("a digit from outside ASCII before a redirection")
-    } else if rust == "unread" && text.matches("$(").count() > 400 {
-        Some("more than 400 substitutions nested in quotes")
-    } else {
-        None
-    }
-}
-
-fn compare(rows: &str, python: &str, rust: &str) -> Result<bool, Box<dyn Error>> {
-    let (rows, python, rust): (Vec<_>, Vec<_>, Vec<_>) =
-        (rows.lines().collect(), python.lines().collect(), rust.lines().collect());
-    if rows.len() != python.len() || rows.len() != rust.len() {
-        return Err(format!("{} rows, {} and {} outcomes", rows.len(), python.len(), rust.len()).into());
+fn compare(rows: &str, before: &str, after: &str) -> Result<bool, Box<dyn Error>> {
+    let (rows, before, after): (Vec<_>, Vec<_>, Vec<_>) = (
+        rows.lines().collect(),
+        before.lines().collect(),
+        after.lines().collect(),
+    );
+    if rows.len() != before.len() || rows.len() != after.len() {
+        return Err(format!("{} rows, {} and {} outcomes", rows.len(), before.len(), after.len()).into());
     }
     let mut pairs = BTreeMap::new();
-    let mut ruled = BTreeMap::new();
-    let mut unruled = 0;
-    for ((row, python), rust) in rows.iter().zip(python).zip(rust) {
-        *pairs.entry((python, rust)).or_insert(0) += 1;
-        if python == rust {
-            continue;
-        }
-        let parsed: Value = serde_json::from_str(row)?;
-        match ruled_difference(&parsed, rust) {
-            Some(ruling) => *ruled.entry(ruling).or_insert(0) += 1,
-            None => {
-                unruled += 1;
-                println!("python {python}, rust {rust}: {row}");
-            }
+    let mut changed = 0;
+    for ((row, before), after) in rows.iter().zip(before).zip(after) {
+        *pairs.entry((before, after)).or_insert(0) += 1;
+        if before != after {
+            changed += 1;
+            println!("before {before}, after {after}: {row}");
         }
     }
-    for ((python, rust), count) in pairs {
-        println!("{count:>9}  python {python}, rust {rust}");
+    for ((before, after), count) in pairs {
+        println!("{count:>9}  before {before}, after {after}");
     }
-    for (ruling, count) in ruled {
-        println!("{count:>9}  ruled: {ruling}");
-    }
-    println!("{unruled:>9}  outside the ruled differences, of {}", rows.len());
-    Ok(unruled == 0)
+    println!("{changed:>9}  changed, of {}", rows.len());
+    Ok(changed == 0)
 }
 
 fn run(words: &[&str]) -> Result<bool, Box<dyn Error>> {
@@ -365,12 +336,12 @@ fn run(words: &[&str]) -> Result<bool, Box<dyn Error>> {
                 writeln!(out, "{}", outcome(field("as"), field("text")))?;
             }
         }
-        ["compare", rows, python, rust] => {
+        ["compare", rows, before, after] => {
             drop(out);
             return compare(
                 &fs::read_to_string(rows)?,
-                &fs::read_to_string(python)?,
-                &fs::read_to_string(rust)?,
+                &fs::read_to_string(before)?,
+                &fs::read_to_string(after)?,
             );
         }
         _ => return Err(USAGE.into()),

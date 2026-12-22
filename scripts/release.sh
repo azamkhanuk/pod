@@ -31,8 +31,7 @@ grep -qxF "## $new" CHANGELOG.md || refuse "CHANGELOG.md has no lines for $new"
 scripts/build.sh || refuse "the program could not be built"
 POD_BOUNDS_PROGRAM=$PWD/bin/pod-bounds
 export POD_BOUNDS_PROGRAM
-cargo test --locked || refuse "the Rust tests fail against the built program"
-/usr/bin/python3 -m unittest discover -s test || refuse "the Python tests fail against the built program"
+cargo test --locked || refuse "the tests fail against the built program"
 
 [ "$(git rev-parse main)" = "$source" ] && [ -z "$(git status --porcelain)" ] ||
   refuse "main changed while the program was built and tried"

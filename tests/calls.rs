@@ -1,8 +1,9 @@
 mod common;
 
+use std::process::Command;
 use std::time::{Duration, Instant};
 
-use common::{Start, Tree, shell_call, text, tool_call};
+use common::{Answer, Start, Tree, output_of, path_of_a_session, shell_call, text, tool_call};
 use serde_json::{Value, json};
 
 const NOT_READ: &str = "the guard could not read this call, so it fails closed";
@@ -33,6 +34,43 @@ fn a_write_through_a_program_is_refused_with_how_to_read_and_to_reword() {
              and reword a command that only names the program. The owner's words: "
         );
         assert!(reason.contains(&why), "{reason}");
+    }
+}
+
+fn commands_the_installed_gh_lists(tree: &Tree) -> Vec<String> {
+    let mut help = Command::new("gh");
+    help.arg("help").env_clear().env("HOME", &*tree.home);
+    let listed = Answer::of(output_of(help.env("PATH", path_of_a_session()), b"")).printed;
+    let mut is_of_commands = false;
+    let mut names = Vec::new();
+    for line in listed.lines().filter(|line| !line.is_empty()) {
+        if !line.starts_with(' ') {
+            is_of_commands = ["CORE COMMANDS", "GITHUB ACTIONS COMMANDS", "ADDITIONAL COMMANDS"].contains(&line.trim());
+        } else if let (true, Some((name, _))) = (is_of_commands, line.split_once(':')) {
+            names.push(name.trim().to_string());
+        }
+    }
+    names
+}
+
+#[test]
+fn a_write_through_each_command_the_installed_gh_lists_is_refused() {
+    let has_gh = std::env::split_paths(&path_of_a_session()).any(|folder| folder.join("gh").is_file());
+    if !has_gh {
+        eprintln!("not tried: gh is not installed on this machine");
+        return;
+    }
+    let tree = Tree::with_a_marker();
+    let names = commands_the_installed_gh_lists(&tree);
+    assert!(names.len() > 20 && names.iter().any(|name| name == "pr"), "{names:?}");
+    for name in names {
+        let write = match name.as_str() {
+            "search" | "status" => continue,
+            "api" => "sudo gh api -X POST x".to_string(),
+            _ => format!("sudo gh {name} create x"),
+        };
+        let answer = Start::hook(&tree.home, shell_call(&tree.side, &write)).run();
+        assert!(answer.reason().contains("a call of `gh`"), "{write}: {answer:?}");
     }
 }
 
