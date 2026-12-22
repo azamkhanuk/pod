@@ -1,0 +1,44 @@
+#!/bin/sh
+set -eu
+
+cd "$(dirname "$0")/.."
+
+refuse() {
+  echo "release: $1, so nothing was released" >&2
+  exit 1
+}
+
+version_on() {
+  git show "$1:.claude-plugin/plugin.json" | sed -n 's/^ *"version": *"\([^"]*\)".*/\1/p'
+}
+
+[ "$(git branch --show-current)" = main ] || refuse "this checkout is not on main"
+[ -z "$(git status --porcelain)" ] || refuse "main has work that is not committed"
+new=$(version_on main)
+released=$(version_on release)
+highest=$(printf '%s\n' "$released" "$new" | sort -V | tail -n 1)
+[ "$new" != "$released" ] && [ "$new" = "$highest" ] || refuse "version $new is not higher than the $released on release"
+grep -qxF "## $new" CHANGELOG.md || refuse "CHANGELOG.md has no lines for $new"
+
+scripts/build.sh || refuse "the program could not be built"
+POD_BOUNDS_PROGRAM=$PWD/bin/pod-bounds
+export POD_BOUNDS_PROGRAM
+cargo test --locked || refuse "the Rust tests fail against the built program"
+/usr/bin/python3 -m unittest discover -s test || refuse "the Python tests fail against the built program"
+
+folder=$(mktemp -d)/release
+git worktree add --quiet --detach "$folder" release
+if ! git -C "$folder" merge --quiet --no-ff --no-commit main; then
+  git worktree remove --force "$folder"
+  refuse "main could not be merged into release"
+fi
+mkdir -p "$folder/bin"
+cp bin/pod-bounds "$folder/bin/pod-bounds"
+git -C "$folder" add --force bin/pod-bounds
+git -C "$folder" commit --quiet -m "chore: release $new"
+git branch --quiet --force release "$(git -C "$folder" rev-parse HEAD)"
+
+echo "release $new is committed on release, in $folder"
+echo "Scan that folder for names. Then, on the owner's yes:"
+echo "  git push origin main release"
+echo "  git worktree remove $folder"
