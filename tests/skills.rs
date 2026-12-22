@@ -5,7 +5,7 @@ use std::fs;
 use std::path::{Path, PathBuf};
 use std::process::Command;
 
-use common::{Answer, Scratch, names_in, output_of, program, text};
+use common::{Answer, Scratch, names_in, output_of, program, say_not_tried, text};
 
 const REPO: &str = env!("CARGO_MANIFEST_DIR");
 const BLANKS: [(&str, &[&str]); 2] = [
@@ -31,26 +31,29 @@ const BLANKS: [(&str, &[&str]); 2] = [
 ];
 
 fn skills() -> Vec<String> {
-    names_in(&Path::new(REPO).join("skills"))
+    let folder = Path::new(REPO).join("skills");
+    let mut names = names_in(&folder);
+    names.retain(|name| folder.join(name).join("SKILL.md").is_file());
+    names
 }
 
 fn skill(name: &str) -> String {
     fs::read_to_string(Path::new(REPO).join("skills").join(name).join("SKILL.md")).unwrap()
 }
 
-fn references() -> PathBuf {
-    Path::new(REPO).join("skills/pod/references")
+fn references() -> Vec<String> {
+    let mut names = names_in(&Path::new(REPO).join("skills/pod/references"));
+    names.retain(|name| name.ends_with(".md"));
+    names
 }
 
 fn reference(name: &str) -> String {
-    fs::read_to_string(references().join(name)).unwrap()
+    fs::read_to_string(Path::new(REPO).join("skills/pod/references").join(name)).unwrap()
 }
 
 fn texts() -> Vec<String> {
     let skills = skills().into_iter().map(|name| skill(&name));
-    skills
-        .chain(names_in(&references()).iter().map(|name| reference(name)))
-        .collect()
+    skills.chain(references().iter().map(|name| reference(name))).collect()
 }
 
 fn head(name: &str) -> BTreeMap<String, String> {
@@ -105,7 +108,7 @@ fn context_central() -> Option<PathBuf> {
         .map(|folder| folder.join("context-central"))
         .find(|command| command.is_file());
     if found.is_none() {
-        eprintln!("not tried: context-central is not on the path");
+        say_not_tried("context-central is not on the path");
     }
     found
 }
@@ -157,7 +160,7 @@ fn the_skill_names_the_text_of_each_command_that_follows_a_run() {
 
 #[test]
 fn each_reference_file_a_text_names_is_there_and_the_skill_names_them_all() {
-    let there: BTreeSet<String> = names_in(&references()).into_iter().collect();
+    let there: BTreeSet<String> = references().into_iter().collect();
     assert_eq!(references_named(&skill("pod")), there);
     for name in &there {
         assert!(references_named(&reference(name)).is_subset(&there), "{name}");

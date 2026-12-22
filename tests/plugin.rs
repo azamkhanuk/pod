@@ -53,7 +53,7 @@ fn run_hook(home: &Path, root: &Path, event: &str, call: &str) -> Answer {
 fn run_command(home: &Path, root: &Path, words: &[&str]) -> Answer {
     let mut command = Command::new("/bin/sh");
     command.args(["-c", r#"pod-bounds "$@""#, "sh"]).args(words);
-    let path = format!("{}:{}", std::env::var("PATH").unwrap(), text(&root.join("bin")));
+    let path = format!("{}:{}", text(&root.join("bin")), std::env::var("PATH").unwrap());
     command.env("PATH", path);
     started(home, command, "")
 }

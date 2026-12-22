@@ -3,7 +3,7 @@ mod common;
 use std::process::Command;
 use std::time::{Duration, Instant};
 
-use common::{Answer, Start, Tree, output_of, path_of_a_session, shell_call, text, tool_call};
+use common::{Answer, Start, Tree, output_of, path_of_a_session, say_not_tried, shell_call, text, tool_call};
 use serde_json::{Value, json};
 
 const NOT_READ: &str = "the guard could not read this call, so it fails closed";
@@ -57,7 +57,7 @@ fn commands_the_installed_gh_lists(tree: &Tree) -> Vec<String> {
 fn a_write_through_each_command_the_installed_gh_lists_is_refused() {
     let has_gh = std::env::split_paths(&path_of_a_session()).any(|folder| folder.join("gh").is_file());
     if !has_gh {
-        eprintln!("not tried: gh is not installed on this machine");
+        say_not_tried("gh is not installed on this machine");
         return;
     }
     let tree = Tree::with_a_marker();
