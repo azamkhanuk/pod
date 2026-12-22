@@ -1,0 +1,349 @@
+{"as": "command", "text": "git push", "comes_to": "push"}
+{"as": "command", "text": "git push origin main", "comes_to": "push"}
+{"as": "command", "text": "git -C . push origin work", "comes_to": "push"}
+{"as": "command", "text": "git -c core.editor=vi push", "comes_to": "push"}
+{"as": "command", "text": "git --git-dir /x/repo push", "comes_to": "push"}
+{"as": "command", "text": "git --work-tree /srv/tree push", "comes_to": "push"}
+{"as": "command", "text": "git -C \"/a folder/repo\" push", "comes_to": "push"}
+{"as": "command", "text": "cd /elsewhere && git push", "comes_to": "push"}
+{"as": "command", "text": "sh -c 'git push'", "comes_to": "push"}
+{"as": "command", "text": "FOO=1 git push", "comes_to": "push"}
+{"as": "command", "text": "git commit -m \"then git push it\"", "comes_to": "push"}
+{"as": "command", "text": "git send-pack origin", "comes_to": "push"}
+{"as": "command", "text": "gh pr create --fill", "comes_to": "gh"}
+{"as": "command", "text": "gh pr comment 5 --body done", "comes_to": "gh"}
+{"as": "command", "text": "gh issue comment 3 -b noted", "comes_to": "gh"}
+{"as": "command", "text": "gh pr merge 5", "comes_to": "gh"}
+{"as": "command", "text": "gh api -X POST repos/o/r/issues", "comes_to": "gh"}
+{"as": "command", "text": "gh api --method=PATCH repos/o/r/issues/1", "comes_to": "gh"}
+{"as": "command", "text": "gh api repos/o/r/issues -f title=x", "comes_to": "gh"}
+{"as": "command", "text": "gh release create v1", "comes_to": "gh"}
+{"as": "command", "text": "gh repo create x", "comes_to": "gh"}
+{"as": "command", "text": "gh workflow run ci", "comes_to": "gh"}
+{"as": "command", "text": "/opt/homebrew/bin/gh pr create", "comes_to": "gh"}
+{"as": "command", "text": "gh auth login", "comes_to": "gh"}
+{"as": "command", "text": "npm test && gh pr create", "comes_to": "gh"}
+{"as": "command", "text": "acli jira workitem comment create --key K-1 --body x", "comes_to": "acli"}
+{"as": "command", "text": "acli jira workitem transition --key K-1", "comes_to": "acli"}
+{"as": "command", "text": "acli jira workitem create", "comes_to": "acli"}
+{"as": "command", "text": "az repos pr create", "comes_to": "az"}
+{"as": "command", "text": "az boards work-item update --id 1", "comes_to": "az"}
+{"as": "command", "text": "gh api \\\n  --method POST \\\n  /repos/o/r/issues/5/comments \\\n  -f body='done'", "comes_to": "gh"}
+{"as": "command", "text": "gh api repos/o/r/issues/5/comments \\\n  -f body=x", "comes_to": "gh"}
+{"as": "command", "text": "gh api -H \"Accept: application/vnd.github+json; charset=utf-8\" -X POST repos/o/r/issues", "comes_to": "gh"}
+{"as": "command", "text": "gh api -iX DELETE repos/o/r/git/refs/heads/x", "comes_to": "gh"}
+{"as": "command", "text": "gh api --input body.json repos/o/r/issues", "comes_to": "gh"}
+{"as": "command", "text": "gh api --field title=x repos/o/r/issues", "comes_to": "gh"}
+{"as": "command", "text": "gh api --raw-field title=x repos/o/r/issues", "comes_to": "gh"}
+{"as": "command", "text": "gh api -F title=x repos/o/r/issues", "comes_to": "gh"}
+{"as": "command", "text": "gh api -XPOST repos/o/r/issues", "comes_to": "gh"}
+{"as": "command", "text": "gh api --method POST repos/o/r/issues", "comes_to": "gh"}
+{"as": "command", "text": "git -C $(git rev-parse --show-toplevel) push", "comes_to": "push"}
+{"as": "command", "text": "git -C /a\\ b push", "comes_to": "push"}
+{"as": "command", "text": "git -c http.extraheader=\"AUTHORIZATION: bearer x\" push", "comes_to": "push"}
+{"as": "command", "text": "git --git-dir=\"/a b/.git\" push", "comes_to": "push"}
+{"as": "command", "text": "git -C /x \\\n  push origin work", "comes_to": "push"}
+{"as": "command", "text": "git subtree push --prefix docs origin pages", "comes_to": "push"}
+{"as": "command", "text": "git lfs push origin main", "comes_to": "push"}
+{"as": "command", "text": "sudo -u bob gh pr create", "comes_to": "gh"}
+{"as": "command", "text": "env -u GH_HOST gh pr comment 5 -b x", "comes_to": "gh"}
+{"as": "command", "text": "xargs gh issue comment", "comes_to": "gh"}
+{"as": "command", "text": "bash -lc \"gh pr create --fill\"", "comes_to": "gh"}
+{"as": "command", "text": "echo \"$(gh pr create --fill)\"", "comes_to": "gh"}
+{"as": "command", "text": "if true; then gh pr create; fi", "comes_to": "gh"}
+{"as": "command", "text": "(cd /tmp && gh pr merge 5)", "comes_to": "gh"}
+{"as": "command", "text": "echo \"run git push later\"", "comes_to": "push"}
+{"as": "command", "text": "git pu\\\nsh origin main", "comes_to": "push"}
+{"as": "command", "text": "eval gh pr create --fill", "comes_to": "gh"}
+{"as": "command", "text": "eval git -C . push", "comes_to": "push"}
+{"as": "command", "text": "f() { gh pr create --fill; }; f", "comes_to": "gh"}
+{"as": "command", "text": "f() { git -C . push; }; f", "comes_to": "push"}
+{"as": "command", "text": "function f { gh pr create; }; f", "comes_to": "gh"}
+{"as": "command", "text": "time -p gh pr create", "comes_to": "gh"}
+{"as": "command", "text": "find . -maxdepth 2 -name .git -execdir git -C . push \\;", "comes_to": "push"}
+{"as": "command", "text": "caffeinate -i gh pr create --fill", "comes_to": "gh"}
+{"as": "command", "text": "ssh host git -C /r push", "comes_to": "push"}
+{"as": "command", "text": "2>/dev/null gh pr create", "comes_to": "gh"}
+{"as": "command", "text": "coproc gh pr create", "comes_to": "gh"}
+{"as": "command", "text": "echo gh pr create | sh", "comes_to": "gh"}
+{"as": "command", "text": "$(command -v gh) pr create", "comes_to": "gh"}
+{"as": "command", "text": "$(command -v git) -C . push", "comes_to": "push"}
+{"as": "command", "text": "git -C . push>/dev/null", "comes_to": "push"}
+{"as": "command", "text": "git -C . push>out.log 2>&1", "comes_to": "push"}
+{"as": "command", "text": "git -C . push< /dev/null", "comes_to": "push"}
+{"as": "command", "text": "Git -C . push", "comes_to": "push"}
+{"as": "command", "text": "GIT -C . push origin work", "comes_to": "push"}
+{"as": "command", "text": "Gh pr create --fill", "comes_to": "gh"}
+{"as": "command", "text": "git -C . send-pack origin", "comes_to": "push"}
+{"as": "command", "text": "sh -c 'gh pr create --fill'", "comes_to": "gh"}
+{"as": "command", "text": "FOO=1 gh pr create", "comes_to": "gh"}
+{"as": "command", "text": "python3 - <<'EOF'\nimport subprocess\nsubprocess.check_call(\n    [\"gh\",\n     \"pr\",\n     \"create\"])\nEOF", "comes_to": "gh"}
+{"as": "command", "text": "gh pr -R o/r create --fill", "comes_to": "gh"}
+{"as": "command", "text": "gh -R o/r pr create --fill", "comes_to": "gh"}
+{"as": "command", "text": "gh --repo o/r issue comment 3 --body x", "comes_to": "gh"}
+{"as": "command", "text": "gh -R o/r api -X POST repos/o/r/issues", "comes_to": "gh"}
+{"as": "command", "text": "gh pr -R o/r", "comes_to": "gh"}
+{"as": "command", "text": "acli jira --site x workitem create", "comes_to": "acli"}
+{"as": "command", "text": "acli jira workitem --verbose create", "comes_to": "acli"}
+{"as": "command", "text": "az repos --debug pr create", "comes_to": "az"}
+{"as": "command", "text": "az --debug repos pr create", "comes_to": "az"}
+{"as": "command", "text": "gh -R o/r -R o/r -R o/r -R o/r -R o/r -R o/r -R o/r -R o/r -R o/r -R o/r -R o/r -R o/r -R o/r -R o/r -R o/r -R o/r -R o/r -R o/r -R o/r -R o/r -R o/r -R o/r -R o/r -R o/r -R o/r -R o/r -R o/r -R o/r -R o/r -R o/r -R o/r -R o/r -R o/r -R o/r -R o/r -R o/r -R o/r -R o/r -R o/r -R o/r pr create --fill", "comes_to": "gh"}
+{"as": "command", "text": "out=\"$(git -C \"$tree\" push origin work 2>&1)\"", "comes_to": "push"}
+{"as": "command", "text": "echo \"$(gh api \"repos/o/r/issues/5/comments\" -f body=done)\"", "comes_to": "gh"}
+{"as": "command", "text": "echo \"$(echo \"$(git -C \"$tree\" push)\")\"", "comes_to": "push"}
+{"as": "command", "text": "out=\"`git -C \"$tree\" push origin work`\"", "comes_to": "push"}
+{"as": "command", "text": "echo \"a $(echo \")\") b\" && git -C . push", "comes_to": "push"}
+{"as": "command", "text": "\"$(command -v gh)\" pr create", "comes_to": "gh"}
+{"as": "command", "text": "`command -v gh` pr create", "comes_to": "gh"}
+{"as": "command", "text": "\"`command -v gh`\" pr create", "comes_to": "gh"}
+{"as": "command", "text": "\"$(which gh)\" pr create --fill", "comes_to": "gh"}
+{"as": "command", "text": "`which gh` pr create", "comes_to": "gh"}
+{"as": "command", "text": "\"$(type -P gh)\" pr create", "comes_to": "gh"}
+{"as": "command", "text": "`type -p gh` pr create", "comes_to": "gh"}
+{"as": "command", "text": "\"$(command -v gh 2>/dev/null)\" pr create", "comes_to": "gh"}
+{"as": "command", "text": "$(command -v gh 2>/dev/null) pr create", "comes_to": "gh"}
+{"as": "command", "text": "$(command -v gh 2>&1) pr create", "comes_to": "gh"}
+{"as": "command", "text": "`which gh 2> /dev/null` issue comment 3 -b x", "comes_to": "gh"}
+{"as": "command", "text": "\"$(command -v git)\" -C . push", "comes_to": "push"}
+{"as": "command", "text": "`command -v git` -C . push origin work", "comes_to": "push"}
+{"as": "command", "text": "\"$(command -v acli)\" jira workitem create", "comes_to": "acli"}
+{"as": "command", "text": "git --git-dir /r/.git push", "comes_to": "push"}
+{"as": "command", "text": "git --work-tree /r push", "comes_to": "push"}
+{"as": "command", "text": "git --namespace n push", "comes_to": "push"}
+{"as": "command", "text": "git --exec-path /x push", "comes_to": "push"}
+{"as": "command", "text": "git --config-env http.extraheader=VAR push", "comes_to": "push"}
+{"as": "command", "text": "gh my-extension create x", "comes_to": "gh"}
+{"as": "command", "text": "FOO=1 BAR=2 gh my-extension create x", "comes_to": "gh"}
+{"as": "command", "text": "(gh my-extension create x)", "comes_to": "gh"}
+{"as": "command", "text": "$(gh my-extension create x)", "comes_to": "gh"}
+{"as": "command", "text": "echo \"$(gh my-extension create x)\"", "comes_to": "gh"}
+{"as": "command", "text": "npm test && gh my-extension create x", "comes_to": "gh"}
+{"as": "command", "text": "gh my-extension", "comes_to": "gh"}
+{"as": "command", "text": "gh my-extension --flag list", "comes_to": "gh"}
+{"as": "command", "text": "gh -R o/r my-extension create x", "comes_to": "gh"}
+{"as": "command", "text": "gh help pr", "comes_to": "gh"}
+{"as": "command", "text": "gh version", "comes_to": "gh"}
+{"as": "command", "text": "/opt/homebrew/bin/gh my-extension create x", "comes_to": "gh"}
+{"as": "command", "text": "az group delete --name x", "comes_to": "az"}
+{"as": "command", "text": "az login", "comes_to": "az"}
+{"as": "command", "text": "acli feedback create", "comes_to": "acli"}
+{"as": "command", "text": "if (gh my-extension create x); then :; fi", "comes_to": "gh"}
+{"as": "command", "text": "diff <(gh my-extension create x) notes.txt", "comes_to": "gh"}
+{"as": "command", "text": "2>/dev/null gh my-extension create x", "comes_to": "gh"}
+{"as": "command", "text": ">/dev/null 2>&1 gh my-extension create x", "comes_to": "gh"}
+{"as": "command", "text": "FOO=1 2>/dev/null gh my-extension create x", "comes_to": "gh"}
+{"as": "command", "text": "a=(1 2); gh my-extension create x", "comes_to": "gh"}
+{"as": "command", "text": "f() { :; }; gh my-extension create x", "comes_to": "gh"}
+{"as": "command", "text": "> `mktemp` gh my-extension create x", "comes_to": "gh"}
+{"as": "command", "text": ">|out gh my-extension create x", "comes_to": "gh"}
+{"as": "command", "text": "gh 2>/dev/null pr create --fill", "comes_to": "gh"}
+{"as": "command", "text": "gh pr 2>/dev/null create --fill", "comes_to": "gh"}
+{"as": "command", "text": "git 2>/dev/null -C . push", "comes_to": "push"}
+{"as": "command", "text": "git >out push origin work", "comes_to": "push"}
+{"as": "command", "text": "gh \"$@\" pr create --fill", "comes_to": "gh"}
+{"as": "command", "text": "gh $@ my-extension create x", "comes_to": "gh"}
+{"as": "command", "text": "sudo gh discussion create", "comes_to": "gh"}
+{"as": "command", "text": "sudo gh skill install o/r", "comes_to": "gh"}
+{"as": "command", "text": "sudo gh agent-task create x", "comes_to": "gh"}
+{"as": "command", "text": "sudo gh completion -s zsh", "comes_to": "gh"}
+{"as": "command", "text": "sudo gh licenses add x", "comes_to": "gh"}
+{"as": "command", "text": "sudo gh preview run x", "comes_to": "gh"}
+{"as": "command", "text": "gh pr &>/dev/null create --fill", "comes_to": "gh"}
+{"as": "command", "text": "gh api repos/o/r/issues/3/comments &>/dev/null -f body=x", "comes_to": "gh"}
+{"as": "command", "text": "git &>/dev/null push --no-verify", "comes_to": "push"}
+{"as": "command", "text": "git &>>out.log -C . push", "comes_to": "push"}
+{"as": "command", "text": "gh pr >&| out create --fill", "comes_to": "gh"}
+{"as": "command", "text": "git >&|out -C . push", "comes_to": "push"}
+{"as": "command", "text": "git >! out -C . push --no-verify", "comes_to": "push"}
+{"as": "command", "text": "git >>! out -C . push", "comes_to": "push"}
+{"as": "command", "text": "git >&! out -C . push", "comes_to": "push"}
+{"as": "command", "text": "git &>! out -C . push", "comes_to": "push"}
+{"as": "command", "text": "git &>| out -C . push", "comes_to": "push"}
+{"as": "command", "text": "git >! -C . push --no-verify", "comes_to": "push"}
+{"as": "command", "text": "x &>out gh my-extension create y", "comes_to": "gh"}
+{"as": "command", "text": "$(command -v gh 2>! /dev/null) pr create", "comes_to": "gh"}
+{"as": "command", "text": "\"$(command -v gh 2>! /dev/null)\" pr create", "comes_to": "gh"}
+{"as": "command", "text": "gh $@= my-extension create x", "comes_to": "gh"}
+{"as": "command", "text": "gh =$@ my-extension create x", "comes_to": "gh"}
+{"as": "command", "text": "git status", "comes_to": "pass"}
+{"as": "command", "text": "git commit -m \"fix: a thing\"", "comes_to": "pass"}
+{"as": "command", "text": "git log --oneline", "comes_to": "pass"}
+{"as": "command", "text": "git -C . diff", "comes_to": "pass"}
+{"as": "command", "text": "git fetch origin", "comes_to": "pass"}
+{"as": "command", "text": "git stash push -m later", "comes_to": "pass"}
+{"as": "command", "text": "gh pr view 12", "comes_to": "pass"}
+{"as": "command", "text": "gh pr list", "comes_to": "pass"}
+{"as": "command", "text": "gh pr diff 12", "comes_to": "pass"}
+{"as": "command", "text": "gh pr checks 12", "comes_to": "pass"}
+{"as": "command", "text": "gh issue view 3 --comments", "comes_to": "pass"}
+{"as": "command", "text": "gh api repos/o/r/contents/README.md", "comes_to": "pass"}
+{"as": "command", "text": "gh api -X GET repos/o/r/pulls", "comes_to": "pass"}
+{"as": "command", "text": "gh search issues widget", "comes_to": "pass"}
+{"as": "command", "text": "gh auth status", "comes_to": "pass"}
+{"as": "command", "text": "gh --version", "comes_to": "pass"}
+{"as": "command", "text": "command -v gh", "comes_to": "pass"}
+{"as": "command", "text": "gh run list", "comes_to": "pass"}
+{"as": "command", "text": "acli jira workitem view K-1 --json", "comes_to": "pass"}
+{"as": "command", "text": "acli jira workitem search --jql \"project = K\"", "comes_to": "pass"}
+{"as": "command", "text": "az boards work-item show --id 1", "comes_to": "pass"}
+{"as": "command", "text": "az repos pr list", "comes_to": "pass"}
+{"as": "command", "text": "az boards query --wiql x", "comes_to": "pass"}
+{"as": "command", "text": "context-central fetch ticket --item thing", "comes_to": "pass"}
+{"as": "command", "text": "npm test", "comes_to": "pass"}
+{"as": "command", "text": "ls", "comes_to": "pass"}
+{"as": "command", "text": "rg -n \"gh\" lib", "comes_to": "pass"}
+{"as": "command", "text": "git commit -m \"fix: say that gh is optional\"", "comes_to": "pass"}
+{"as": "command", "text": "echo \"use gh to read\"", "comes_to": "pass"}
+{"as": "command", "text": "ls ~/src/gh -la", "comes_to": "pass"}
+{"as": "command", "text": "git commit -m \"feat: add push notifications\"", "comes_to": "pass"}
+{"as": "command", "text": "git branch push-fix", "comes_to": "pass"}
+{"as": "command", "text": "git checkout feature/push", "comes_to": "pass"}
+{"as": "command", "text": "git config push.default current", "comes_to": "pass"}
+{"as": "command", "text": "git -C . stash push -m later", "comes_to": "pass"}
+{"as": "command", "text": "gh repo view", "comes_to": "pass"}
+{"as": "command", "text": "gh release list", "comes_to": "pass"}
+{"as": "command", "text": "gh workflow list", "comes_to": "pass"}
+{"as": "command", "text": "gh label list", "comes_to": "pass"}
+{"as": "command", "text": "gh pr status", "comes_to": "pass"}
+{"as": "command", "text": "gh pr list --json number,title", "comes_to": "pass"}
+{"as": "command", "text": "gh api -H \"Accept: application/vnd.github+json\" repos/o/r/pulls", "comes_to": "pass"}
+{"as": "command", "text": "gh api --paginate repos/o/r/issues", "comes_to": "pass"}
+{"as": "command", "text": "gh api --method GET repos/o/r/pulls", "comes_to": "pass"}
+{"as": "command", "text": "gh api -XGET repos/o/r/pulls", "comes_to": "pass"}
+{"as": "command", "text": "gh api repos/o/r/pulls --jq \"-1 * .[0].number\"", "comes_to": "pass"}
+{"as": "command", "text": "timeout 60 rg -n gh lib", "comes_to": "pass"}
+{"as": "command", "text": "env LC_ALL=C grep -rn gh lib", "comes_to": "pass"}
+{"as": "command", "text": "command grep -rn az docs", "comes_to": "pass"}
+{"as": "command", "text": "xargs grep -l gh < files", "comes_to": "pass"}
+{"as": "command", "text": "sudo ls /opt/gh /opt/az", "comes_to": "pass"}
+{"as": "command", "text": "command -v gh acli az", "comes_to": "pass"}
+{"as": "command", "text": "git commit -m \"fix: a thing\" -m \"gh is optional now\"", "comes_to": "pass"}
+{"as": "command", "text": "rg -n \"gh pr\" skills", "comes_to": "pass"}
+{"as": "command", "text": "rg -n 'acli jira' skills", "comes_to": "pass"}
+{"as": "command", "text": "git grep -n push", "comes_to": "pass"}
+{"as": "command", "text": "git grep -n \"push\" -- lib", "comes_to": "pass"}
+{"as": "command", "text": "git log --grep push --oneline", "comes_to": "pass"}
+{"as": "command", "text": "git log -S push", "comes_to": "pass"}
+{"as": "command", "text": "git checkout push", "comes_to": "pass"}
+{"as": "command", "text": "git add push", "comes_to": "pass"}
+{"as": "command", "text": "git help push", "comes_to": "pass"}
+{"as": "command", "text": "gh pr", "comes_to": "pass"}
+{"as": "command", "text": "az boards", "comes_to": "pass"}
+{"as": "command", "text": "gh pr -R o/r view 5", "comes_to": "pass"}
+{"as": "command", "text": "gh -R o/r pr list", "comes_to": "pass"}
+{"as": "command", "text": "gh --repo o/r issue view 3 --comments", "comes_to": "pass"}
+{"as": "command", "text": "az repos --debug pr list", "comes_to": "pass"}
+{"as": "command", "text": "acli jira --site x workitem view K-1", "comes_to": "pass"}
+{"as": "command", "text": "rg -n gh -e pattern lib", "comes_to": "pass"}
+{"as": "command", "text": "echo \"$(git -C \"$tree\" status --short)\"", "comes_to": "pass"}
+{"as": "command", "text": "title=\"$(gh pr view \"$number\" --json title)\"", "comes_to": "pass"}
+{"as": "command", "text": "echo \"an open $( in a sentence\" && git -C . status", "comes_to": "pass"}
+{"as": "command", "text": "\"$(command -v gh)\" pr view 5", "comes_to": "pass"}
+{"as": "command", "text": "`command -v gh 2>/dev/null` pr list", "comes_to": "pass"}
+{"as": "command", "text": "echo \"$(command -v gh acli az)\"", "comes_to": "pass"}
+{"as": "command", "text": "\"$(command -v git)\" -C . status", "comes_to": "pass"}
+{"as": "command", "text": "ls \"$(command -v gh)\"", "comes_to": "pass"}
+{"as": "command", "text": "gh api --header \"Accept: text/plain\" repos/o/r/pulls", "comes_to": "pass"}
+{"as": "command", "text": "gh api -q -1 repos/o/r/pulls", "comes_to": "pass"}
+{"as": "command", "text": "gh api -t -x repos/o/r/pulls", "comes_to": "pass"}
+{"as": "command", "text": "gh api --template -x repos/o/r/pulls", "comes_to": "pass"}
+{"as": "command", "text": "gh api -p -corsair repos/o/r/pulls", "comes_to": "pass"}
+{"as": "command", "text": "gh api --preview -corsair repos/o/r/pulls", "comes_to": "pass"}
+{"as": "command", "text": "gh api --cache -1 repos/o/r/pulls", "comes_to": "pass"}
+{"as": "command", "text": "gh api --hostname -ghe.example.com repos/o/r/pulls", "comes_to": "pass"}
+{"as": "command", "text": "gh api -i repos/o/r/pulls", "comes_to": "pass"}
+{"as": "command", "text": "gh api --include repos/o/r/pulls", "comes_to": "pass"}
+{"as": "command", "text": "gh api --slurp repos/o/r/pulls", "comes_to": "pass"}
+{"as": "command", "text": "gh api --silent repos/o/r/pulls", "comes_to": "pass"}
+{"as": "command", "text": "gh api --verbose repos/o/r/pulls", "comes_to": "pass"}
+{"as": "command", "text": "gh", "comes_to": "pass"}
+{"as": "command", "text": "gh --help", "comes_to": "pass"}
+{"as": "command", "text": "gh my-extension list", "comes_to": "pass"}
+{"as": "command", "text": "gh -R o/r my-extension view 5", "comes_to": "pass"}
+{"as": "command", "text": "FOO=1 gh my-extension list --json name", "comes_to": "pass"}
+{"as": "command", "text": "az --version", "comes_to": "pass"}
+{"as": "command", "text": "az account show", "comes_to": "pass"}
+{"as": "command", "text": "acli feedback list", "comes_to": "pass"}
+{"as": "command", "text": "gh discussion list", "comes_to": "pass"}
+{"as": "command", "text": "sudo gh skill view x", "comes_to": "pass"}
+{"as": "command", "text": "sudo gh my-extension create x", "comes_to": "pass"}
+{"as": "command", "text": "eval \"gh my-extension create x\"", "comes_to": "pass"}
+{"as": "command", "text": "if true; then gh my-extension create x; fi", "comes_to": "pass"}
+{"as": "command", "text": "echo gh my-extension create x", "comes_to": "pass"}
+{"as": "command", "text": "git commit -m \"gh my-extension create is how a thing is made\"", "comes_to": "pass"}
+{"as": "command", "text": "gh status --org x", "comes_to": "pass"}
+{"as": "command", "text": "tools=(gh acli az)", "comes_to": "pass"}
+{"as": "command", "text": "for tool in gh acli az; do command -v $tool; done", "comes_to": "pass"}
+{"as": "command", "text": "python3 - <<'EOF'\nimport shutil\ngh = shutil.which(\"gh\")\nprint(\"gh\", \"acli\", gh)\nEOF", "comes_to": "pass"}
+{"as": "command", "text": "node -e 'console.log(\"gh\", \"is\", \"optional\")'", "comes_to": "pass"}
+{"as": "command", "text": "2>/dev/null gh my-extension list", "comes_to": "pass"}
+{"as": "command", "text": "gh --version 2>/dev/null", "comes_to": "pass"}
+{"as": "command", "text": "gh --version 2>&1 | head -1", "comes_to": "pass"}
+{"as": "command", "text": "gh --help 2>&1 | head", "comes_to": "pass"}
+{"as": "command", "text": "az --version 2>/dev/null", "comes_to": "pass"}
+{"as": "command", "text": "gh > out.txt", "comes_to": "pass"}
+{"as": "command", "text": "x=$(gh --version 2>/dev/null)", "comes_to": "pass"}
+{"as": "command", "text": "gh pr list 2>/dev/null", "comes_to": "pass"}
+{"as": "command", "text": "gh 2>/dev/null pr view 5", "comes_to": "pass"}
+{"as": "command", "text": "gh api repos/o/r/pulls > pulls.json", "comes_to": "pass"}
+{"as": "command", "text": "> `mktemp` gh my-extension list", "comes_to": "pass"}
+{"as": "command", "text": "gh pr view 5 &>/dev/null", "comes_to": "pass"}
+{"as": "command", "text": "gh --version &>/dev/null", "comes_to": "pass"}
+{"as": "command", "text": "command -v gh &>/dev/null && gh pr list", "comes_to": "pass"}
+{"as": "command", "text": "git status &>> build.log", "comes_to": "pass"}
+{"as": "command", "text": "npm test &>gh.log", "comes_to": "pass"}
+{"as": "command", "text": "gh pr list >! out.txt", "comes_to": "pass"}
+{"as": "command", "text": "gh pr list >&| out.txt", "comes_to": "pass"}
+{"as": "command", "text": "gh my-extension list &>/dev/null", "comes_to": "pass"}
+{"as": "command", "text": "gh pr list < /dev/null &>out.txt", "comes_to": "pass"}
+{"as": "code", "text": "spawnSync(\"git\", [\"push\"])", "comes_to": "push"}
+{"as": "code", "text": "subprocess.run([\"git\", \"push\"])", "comes_to": "push"}
+{"as": "code", "text": "await $`git -C ${dir} push`", "comes_to": "push"}
+{"as": "code", "text": "execFileSync(\"gh\", [\"pr\", \"create\", \"--fill\"])", "comes_to": "gh"}
+{"as": "code", "text": "import subprocess; subprocess.run('git push', shell=True)", "comes_to": "push"}
+{"as": "code", "text": "spawnSync(\"git\", [\n  \"push\",\n  \"origin\",\n  branch,\n])", "comes_to": "push"}
+{"as": "code", "text": "spawnSync(\n  \"git\",\n  [\"push\", \"origin\", branch],\n)", "comes_to": "push"}
+{"as": "code", "text": "subprocess.run([\"git\", \"-C\", tree,\n  \"push\", \"origin\"])", "comes_to": "push"}
+{"as": "code", "text": "execFileSync(\"gh\", [\n  \"pr\",\n  \"create\",\n  \"--fill\",\n])", "comes_to": "gh"}
+{"as": "code", "text": "await $`gh my-extension create x`", "comes_to": "gh"}
+{"as": "code", "text": "const r = await $`gh pr view 5`; console.log(r.stdout)", "comes_to": "pass"}
+{"as": "code", "text": "const out = await $`git status --short`; ({out, note: \"nothing pushed\"})", "comes_to": "pass"}
+{"as": "code", "text": "console.log(\"gh is optional\")", "comes_to": "pass"}
+{"as": "code", "text": "print(\"gh\", \"acli\")", "comes_to": "pass"}
+{"as": "code", "text": "console.log(\"gh\", \"is\", \"optional\")", "comes_to": "pass"}
+{"as": "code", "text": "gh = shutil.which(\"gh\")", "comes_to": "pass"}
+{"as": "code", "text": "const [gh, az] = tools", "comes_to": "pass"}
+{"as": "code", "text": "const run = (gh, az) => gh.version(az)", "comes_to": "pass"}
+{"as": "code", "text": "subprocess.run([\"gh\", \"my-extension\", \"list\"])", "comes_to": "pass"}
+{"as": "code", "text": "console.log(\"$(\" + name + \")\")", "comes_to": "pass"}
+{"as": "tool", "text": "mcp__atlassian__addCommentToJiraIssue", "comes_to": "tool"}
+{"as": "tool", "text": "mcp__atlassian__createJiraIssue", "comes_to": "tool"}
+{"as": "tool", "text": "mcp__atlassian__editJiraIssue", "comes_to": "tool"}
+{"as": "tool", "text": "mcp__atlassian__transitionJiraIssue", "comes_to": "tool"}
+{"as": "tool", "text": "mcp__claude_ai_Atlassian__UpdateJiraIssue", "comes_to": "tool"}
+{"as": "tool", "text": "mcp__github__create_pull_request", "comes_to": "tool"}
+{"as": "tool", "text": "mcp__github__merge_pull_request", "comes_to": "tool"}
+{"as": "tool", "text": "mcp__github__update_issue", "comes_to": "tool"}
+{"as": "tool", "text": "mcp__github__delete_branch", "comes_to": "tool"}
+{"as": "tool", "text": "mcp__github__push_files", "comes_to": "tool"}
+{"as": "tool", "text": "mcp__tracker__CREATE_ISSUE", "comes_to": "tool"}
+{"as": "tool", "text": "mcp__github__issue_write", "comes_to": "tool"}
+{"as": "tool", "text": "mcp__github__pullRequestReviewWrite", "comes_to": "tool"}
+{"as": "tool", "text": "mcp__linear__save_issue", "comes_to": "tool"}
+{"as": "tool", "text": "mcp__tracker__SAVE_ISSUE", "comes_to": "tool"}
+{"as": "tool", "text": "mcp__slack__send_message", "comes_to": "tool"}
+{"as": "tool", "text": "mcp__forum__post_message", "comes_to": "tool"}
+{"as": "tool", "text": "mcp__github__comment_on_issue", "comes_to": "tool"}
+{"as": "tool", "text": "mcp__github__submit_review", "comes_to": "tool"}
+{"as": "tool", "text": "mcp__forum__replyToThread", "comes_to": "tool"}
+{"as": "tool", "text": "mcp__atlassian__getJiraIssue", "comes_to": "pass"}
+{"as": "tool", "text": "mcp__atlassian__searchJiraIssuesUsingJql", "comes_to": "pass"}
+{"as": "tool", "text": "mcp__github__get_pull_request", "comes_to": "pass"}
+{"as": "tool", "text": "mcp__github__list_issues", "comes_to": "pass"}
+{"as": "tool", "text": "mcp__places__address_lookup", "comes_to": "pass"}
+{"as": "tool", "text": "mcp__github__updates_feed", "comes_to": "pass"}
+{"as": "tool", "text": "mcp__github__get_issue_comments", "comes_to": "pass"}
+{"as": "tool", "text": "mcp__forum__list_posts", "comes_to": "pass"}
+{"as": "tool", "text": "mcp__mail__search_sent", "comes_to": "pass"}
+{"as": "tool", "text": "mcp__docs__read_writeup", "comes_to": "pass"}
+{"as": "tool", "text": "mcp__forum__get_replies", "comes_to": "pass"}

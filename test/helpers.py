@@ -129,3 +129,7 @@ def decision(result):
     if not result.stdout.strip():
         return None
     return json.loads(result.stdout)["hookSpecificOutput"].get("permissionDecision")
+
+
+def reason(result):
+    return json.loads(result.stdout)["hookSpecificOutput"]["permissionDecisionReason"]
