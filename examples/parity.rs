@@ -290,14 +290,21 @@ fn outcome(read_as: &str, text: &str) -> &'static str {
         Ok(None) => "pass",
         Ok(Some(Refusal::Push)) => "push",
         Ok(Some(Refusal::Program(name))) => name,
-        Ok(Some(Refusal::ServerTool)) => "tool",
+        Ok(Some(Refusal::ServerTool(_))) => "tool",
         Err(TooDeep) => "unread",
     }
 }
 
-fn ruled_difference(text: &str, rust: &str) -> Option<&'static str> {
+fn ruled_difference(row: &Value, rust: &str) -> Option<&'static str> {
+    let text = row["text"].as_str().unwrap_or_default();
     let holds = |wanted: fn(char) -> bool| text.contains(|letter: char| !letter.is_ascii() && wanted(letter));
-    if rust == "push" && holds(char::is_alphanumeric) {
+    if row["as"] == "tool" {
+        match rust {
+            "tool" => Some("a server's tool that is not known to read"),
+            _ if text.contains("serena__") => Some("a tool of Serena, which changes only this Mac"),
+            _ => None,
+        }
+    } else if rust == "push" && holds(char::is_alphanumeric) {
         Some("a push that a letter from outside ASCII touches")
     } else if holds(char::is_numeric) {
         Some("a digit from outside ASCII before a redirection")
@@ -323,7 +330,7 @@ fn compare(rows: &str, python: &str, rust: &str) -> Result<bool, Box<dyn Error>>
             continue;
         }
         let parsed: Value = serde_json::from_str(row)?;
-        match ruled_difference(parsed["text"].as_str().unwrap_or_default(), rust) {
+        match ruled_difference(&parsed, rust) {
             Some(ruling) => *ruled.entry(ruling).or_insert(0) += 1,
             None => {
                 unruled += 1;

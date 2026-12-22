@@ -3,13 +3,19 @@ pub const NOT_READ: &str = "the guard could not read this call, so it fails clos
 pub const PUSH: &str = "a push does not leave this machine in a pod run, and a push named inside another command is refused too, \
      so reword a command that only names one, or give a commit its message in a file";
 pub const PUSH_HOOK: &str = "a push does not leave this machine in a pod run, and here git itself refuses one";
-pub const SERVER_TOOL: &str = "a tool of a server that writes is not used in a pod run";
 
 pub fn of_a_program(program: &str) -> String {
     format!(
         "a call of `{program}` is let through only where it is a known read: \
          read a ticket or a pull request with `context-central fetch`, \
          and reword a command that only names the program"
+    )
+}
+
+pub fn of_a_server_tool(tool: &str) -> String {
+    format!(
+        "a tool of a server is let through only where its name says that it reads, and that of `{tool}` does not: \
+         read with another tool, or read a ticket or a pull request with `context-central fetch`"
     )
 }
 

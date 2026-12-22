@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.4.0
+
+- In a bounded work tree a server's tool is let through only where its name says that it reads: its first word is one of `get`, `list`, `read`, `search`, `find`, `query`, `count`, `describe`, `discover`, `view`, `show` and `fetch`, and no word of it is one that writes. Before, a tool was refused only where its name said that it writes, so tools that share, publish or deploy were let through.
+- Serena's tools are let through, since they change only files on this Mac, but for those that run a shell command.
+- The refusal names the tool.
+
 ## 0.3.0
 
 - A command is refused where pod's own program is missing, crashes or takes more than ten seconds. Before, the command ran unseen. This holds for every session, and `claude plugin disable pod@azamkhanuk` in a terminal takes it away.

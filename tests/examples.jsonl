@@ -340,8 +340,8 @@
 {"as": "tool", "text": "mcp__atlassian__searchJiraIssuesUsingJql", "comes_to": "pass"}
 {"as": "tool", "text": "mcp__github__get_pull_request", "comes_to": "pass"}
 {"as": "tool", "text": "mcp__github__list_issues", "comes_to": "pass"}
-{"as": "tool", "text": "mcp__places__address_lookup", "comes_to": "pass"}
-{"as": "tool", "text": "mcp__github__updates_feed", "comes_to": "pass"}
+{"as": "tool", "text": "mcp__places__address_lookup", "comes_to": "tool"}
+{"as": "tool", "text": "mcp__github__updates_feed", "comes_to": "tool"}
 {"as": "tool", "text": "mcp__github__get_issue_comments", "comes_to": "pass"}
 {"as": "tool", "text": "mcp__forum__list_posts", "comes_to": "pass"}
 {"as": "tool", "text": "mcp__mail__search_sent", "comes_to": "pass"}
@@ -433,18 +433,18 @@
 {"as": "code", "text": "gh my-extension create x", "comes_to": "pass"}
 {"as": "code", "text": "x(gh my-extension create x)", "comes_to": "pass"}
 {"as": "code", "text": "$(gh my-extension create x)", "comes_to": "gh"}
-{"as": "tool", "text": "mcp__x__HTTPCreate", "comes_to": "pass"}
+{"as": "tool", "text": "mcp__x__HTTPCreate", "comes_to": "tool"}
 {"as": "tool", "text": "mcp__x__createHTTP", "comes_to": "tool"}
 {"as": "tool", "text": "mcp__x__CREATEIssue", "comes_to": "tool"}
 {"as": "tool", "text": "mcp__x__create2", "comes_to": "tool"}
-{"as": "tool", "text": "mcp__x__2create", "comes_to": "pass"}
-{"as": "tool", "text": "mcp__x__", "comes_to": "pass"}
+{"as": "tool", "text": "mcp__x__2create", "comes_to": "tool"}
+{"as": "tool", "text": "mcp__x__", "comes_to": "tool"}
 {"as": "tool", "text": "mcp__create", "comes_to": "tool"}
-{"as": "tool", "text": "mcp__x__writeX", "comes_to": "pass"}
+{"as": "tool", "text": "mcp__x__writeX", "comes_to": "tool"}
 {"as": "tool", "text": "mcp__x__re_write", "comes_to": "tool"}
 {"as": "tool", "text": "mcp__x__reWRITE", "comes_to": "tool"}
 {"as": "tool", "text": "mcp__x__write", "comes_to": "tool"}
-{"as": "tool", "text": "mcp__x__-", "comes_to": "pass"}
+{"as": "tool", "text": "mcp__x__-", "comes_to": "tool"}
 {"as": "tool", "text": "mcp__x__Reply", "comes_to": "tool"}
 {"as": "tool", "text": "mcp__a__b__delete_x", "comes_to": "tool"}
 {"as": "tool", "text": "mcp__delete__get_x", "comes_to": "pass"}
@@ -481,9 +481,71 @@
 {"as": "command", "text": "gh pr --web view 7", "comes_to": "pass"}
 {"as": "command", "text": "az repos --debug list", "comes_to": "pass"}
 {"as": "command", "text": "gh --debug api repos/x", "comes_to": "pass"}
-{"as": "tool", "text": "mcp__x__doWRite", "comes_to": "pass"}
-{"as": "tool", "text": "mcp__x__CReate_x", "comes_to": "pass"}
+{"as": "tool", "text": "mcp__x__doWRite", "comes_to": "tool"}
+{"as": "tool", "text": "mcp__x__CReate_x", "comes_to": "tool"}
 {"as": "tool", "text": "mcp__x__-create", "comes_to": "tool"}
-{"as": "tool", "text": "mcp__x__XYcreate", "comes_to": "pass"}
+{"as": "tool", "text": "mcp__x__XYcreate", "comes_to": "tool"}
 {"as": "command", "text": "echo \"$(echo \"\\a b\" ; gh pr create)\"", "comes_to": "gh"}
 {"as": "command", "text": "echo \"$(echo \"\\a b\" ; gh pr view)\"", "comes_to": "pass"}
+{"as": "tool", "text": "mcp__x__read_page", "comes_to": "pass"}
+{"as": "tool", "text": "mcp__x__find_file", "comes_to": "pass"}
+{"as": "tool", "text": "mcp__x__query_items", "comes_to": "pass"}
+{"as": "tool", "text": "mcp__x__count_rows", "comes_to": "pass"}
+{"as": "tool", "text": "mcp__x__describe_table", "comes_to": "pass"}
+{"as": "tool", "text": "mcp__x__discover", "comes_to": "pass"}
+{"as": "tool", "text": "mcp__x__view_item", "comes_to": "pass"}
+{"as": "tool", "text": "mcp__x__show_item", "comes_to": "pass"}
+{"as": "tool", "text": "mcp__x__fetchIssue", "comes_to": "pass"}
+{"as": "tool", "text": "mcp__x__GetIssue", "comes_to": "pass"}
+{"as": "tool", "text": "mcp__x__get-issue", "comes_to": "pass"}
+{"as": "tool", "text": "mcp__x__get", "comes_to": "pass"}
+{"as": "tool", "text": "mcp__x__get2", "comes_to": "pass"}
+{"as": "tool", "text": "mcp__x__getter", "comes_to": "tool"}
+{"as": "tool", "text": "mcp__x__viewer", "comes_to": "tool"}
+{"as": "tool", "text": "mcp__x__reads", "comes_to": "tool"}
+{"as": "tool", "text": "mcp__x__lookup", "comes_to": "tool"}
+{"as": "tool", "text": "mcp__x__x", "comes_to": "tool"}
+{"as": "tool", "text": "mcp__x__share_file", "comes_to": "tool"}
+{"as": "tool", "text": "mcp__x__publish_page", "comes_to": "tool"}
+{"as": "tool", "text": "mcp__x__deploy", "comes_to": "tool"}
+{"as": "tool", "text": "mcp__x__upload_file", "comes_to": "tool"}
+{"as": "tool", "text": "mcp__x__run_query", "comes_to": "tool"}
+{"as": "tool", "text": "mcp__x__executeRead", "comes_to": "tool"}
+{"as": "tool", "text": "mcp__x__mark_as_read", "comes_to": "tool"}
+{"as": "tool", "text": "mcp__x__db_get", "comes_to": "tool"}
+{"as": "tool", "text": "mcp__x__get_or_create_drive", "comes_to": "tool"}
+{"as": "tool", "text": "mcp__x__list_and_write", "comes_to": "tool"}
+{"as": "tool", "text": "mcp__x__get_write_access", "comes_to": "tool"}
+{"as": "tool", "text": "mcp__x__getAndDeleteIssue", "comes_to": "tool"}
+{"as": "tool", "text": "mcp__x__search_reply", "comes_to": "tool"}
+{"as": "tool", "text": "mcp__x__get_merge_request", "comes_to": "tool"}
+{"as": "tool", "text": "mcp__x__get_access_to_vercel_url", "comes_to": "tool"}
+{"as": "tool", "text": "mcp__x__gét", "comes_to": "tool"}
+{"as": "tool", "text": "mcp__get", "comes_to": "tool"}
+{"as": "tool", "text": "mcp__", "comes_to": "tool"}
+{"as": "tool", "text": "mcp____get_x", "comes_to": "pass"}
+{"as": "tool", "text": "mcp__x__y__get_x", "comes_to": "pass"}
+{"as": "tool", "text": "mcp__serena__rename_symbol", "comes_to": "pass"}
+{"as": "tool", "text": "mcp__serena__replace_symbol_body", "comes_to": "pass"}
+{"as": "tool", "text": "mcp__serena__edit_memory", "comes_to": "pass"}
+{"as": "tool", "text": "mcp__serena__delete_memory", "comes_to": "pass"}
+{"as": "tool", "text": "mcp__serena__create_text_file", "comes_to": "pass"}
+{"as": "tool", "text": "mcp__serena__initial_instructions", "comes_to": "pass"}
+{"as": "tool", "text": "mcp__serena__find_symbol", "comes_to": "pass"}
+{"as": "tool", "text": "mcp__serena__execute_shell_command", "comes_to": "tool"}
+{"as": "tool", "text": "mcp__serena__run_tests", "comes_to": "tool"}
+{"as": "tool", "text": "mcp__serena__open_terminal", "comes_to": "tool"}
+{"as": "tool", "text": "mcp__serena__start_command", "comes_to": "tool"}
+{"as": "tool", "text": "mcp__serena__shell", "comes_to": "tool"}
+{"as": "tool", "text": "mcp__serena__executeCode", "comes_to": "tool"}
+{"as": "tool", "text": "mcp__plugin_code_serena__rename_symbol", "comes_to": "pass"}
+{"as": "tool", "text": "mcp__plugin_code_serena__execute_shell_command", "comes_to": "tool"}
+{"as": "tool", "text": "mcp__plugin_serena__rename_symbol", "comes_to": "tool"}
+{"as": "tool", "text": "mcp__my_serena__rename_symbol", "comes_to": "tool"}
+{"as": "tool", "text": "mcp__serena2__rename_symbol", "comes_to": "tool"}
+{"as": "tool", "text": "mcp__Serena__rename_symbol", "comes_to": "tool"}
+{"as": "tool", "text": "mcp__plugin_serena_x__rename_symbol", "comes_to": "tool"}
+{"as": "tool", "text": "mcp__serena__x__rename_symbol", "comes_to": "tool"}
+{"as": "tool", "text": "mcp__x__serena__rename_symbol", "comes_to": "tool"}
+{"as": "tool", "text": "mcp__x__get_named_sandbox", "comes_to": "tool"}
+{"as": "tool", "text": "mcp__x__list_named_sandboxes", "comes_to": "pass"}

@@ -49,7 +49,10 @@ fn a_servers_tool_is_judged_by_its_name_alone() {
     ] {
         let ask = |tool| Start::hook(&tree.home, tool_call(&tree.side, json!(tool), input.clone())).run();
         let reason = ask("mcp__tracker__create_issue").reason();
-        assert!(reason.contains("): a tool of a server that writes is not used in a pod run. The owner's words: "));
+        let why = "): a tool of a server is let through only where its name says that it reads, \
+                   and that of `mcp__tracker__create_issue` does not: read with another tool, \
+                   or read a ticket or a pull request with `context-central fetch`. The owner's words: ";
+        assert!(reason.contains(why), "{reason}");
         assert!(ask("mcp__tracker__get_issue").is_silent(), "{input}");
     }
 }

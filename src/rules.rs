@@ -29,7 +29,10 @@ const GH_API_FLAGS_WITH_A_VALUE: [&str; 10] = [
 ];
 const GH_API_PLAIN_FLAGS: [&str; 6] = ["-i", "--include", "--paginate", "--slurp", "--silent", "--verbose"];
 const READS: [&str; 5] = ["view", "show", "list", "search", "query"];
-const WRITES: [&str; 14] = [
+const FIRST_WORDS_OF_A_READ: [&str; 12] = [
+    "get", "list", "read", "search", "find", "query", "count", "describe", "discover", "view", "show", "fetch",
+];
+const WRITES: [&str; 15] = [
     "create",
     "add",
     "edit",
@@ -44,7 +47,10 @@ const WRITES: [&str; 14] = [
     "comment",
     "submit",
     "reply",
+    "write",
 ];
+const CHANGE_THINGS_THOUGH_NAMED_AS_READS: [&str; 2] = ["get_access_to_vercel_url", "get_named_sandbox"];
+const RUNS_A_SHELL: [&str; 5] = ["shell", "command", "execute", "run", "terminal"];
 
 struct Program {
     name: &'static str,
@@ -104,11 +110,11 @@ const PROGRAMS: [Program; 3] = [
     },
 ];
 
-#[derive(Clone, Copy, Debug, PartialEq)]
+#[derive(Clone, Debug, PartialEq)]
 pub enum Refusal {
     Push,
     Program(&'static str),
-    ServerTool,
+    ServerTool(String),
 }
 
 pub fn spells_a_push(text: &str) -> bool {
@@ -140,10 +146,37 @@ pub fn of_command(command: &SimpleCommand) -> Option<Refusal> {
 }
 
 pub fn of_tool(tool: &str) -> Option<Refusal> {
-    let words = words_of_a_name(tool.rsplit("__").next().unwrap_or_default());
-    let writes = words.first().is_some_and(|first| WRITES.contains(&first.as_str()))
-        || words.last().is_some_and(|last| last == "write");
-    writes.then_some(Refusal::ServerTool)
+    let is_let_through = tool
+        .strip_prefix("mcp__")
+        .and_then(|rest| rest.rsplit_once("__"))
+        .is_some_and(|(server, name)| {
+            if changes_only_this_mac(server) {
+                !holds_one_of(&words_of_a_name(name), &RUNS_A_SHELL)
+            } else {
+                is_known_to_read(name)
+            }
+        });
+    (!is_let_through).then(|| Refusal::ServerTool(tool.to_string()))
+}
+
+fn changes_only_this_mac(server: &str) -> bool {
+    server == "serena"
+        || server
+            .strip_prefix("plugin_")
+            .is_some_and(|rest| rest.ends_with("_serena"))
+}
+
+fn is_known_to_read(name: &str) -> bool {
+    let words = words_of_a_name(name);
+    !CHANGE_THINGS_THOUGH_NAMED_AS_READS.contains(&name)
+        && words
+            .first()
+            .is_some_and(|first| FIRST_WORDS_OF_A_READ.contains(&first.as_str()))
+        && !holds_one_of(&words, &WRITES)
+}
+
+fn holds_one_of(words: &[String], wanted: &[&str]) -> bool {
+    words.iter().any(|word| wanted.contains(&word.as_str()))
 }
 
 fn is_word_letter(letter: char) -> bool {

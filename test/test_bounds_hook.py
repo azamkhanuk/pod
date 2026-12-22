@@ -30,7 +30,7 @@ REASONS = {
     "gh": "a call of `gh`",
     "acli": "a call of `acli`",
     "az": "a call of `az`",
-    "tool": "a tool of a server that writes",
+    "tool": "a tool of a server is let through only where its name says that it reads",
 }
 
 
@@ -86,15 +86,16 @@ class BoundedSession(unittest.TestCase):
                 self.assertEqual(result.returncode, 0)
                 self.assertEqual(result.stdout, "")
 
-    def test_a_bounded_session_is_refused_a_tool_of_a_server_that_writes(self):
+    def test_a_bounded_session_is_refused_a_tool_of_a_server_that_is_not_known_to_read(self):
         home, _, side = bounded_tree(self)
         for tool, why in refused("tool"):
             with self.subTest(tool=tool):
                 result = run_program(home, stdin=tool_call(side, tool, {"issue": "K-1"}))
                 self.assertEqual(decision(result), "deny")
                 self.assertIn(why, reason(result))
+                self.assertIn("`" + tool + "`", reason(result))
 
-    def test_a_bounded_session_keeps_a_tool_of_a_server_that_reads(self):
+    def test_a_bounded_session_keeps_a_tool_of_a_server_that_is_known_to_read(self):
         home, _, side = bounded_tree(self)
         for tool in allowed("tool"):
             with self.subTest(tool=tool):

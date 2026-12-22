@@ -14,7 +14,7 @@ fn outcome(read_as: &str, text: &str) -> &'static str {
         Ok(None) => "pass",
         Ok(Some(Refusal::Push)) => "push",
         Ok(Some(Refusal::Program(name))) => name,
-        Ok(Some(Refusal::ServerTool)) => "tool",
+        Ok(Some(Refusal::ServerTool(_))) => "tool",
         Err(TooDeep) => "unread",
     }
 }

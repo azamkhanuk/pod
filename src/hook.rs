@@ -57,7 +57,7 @@ fn why_refused(judge: impl FnOnce() -> Result<Option<Refusal>, NotRead> + Unwind
         Ok(Ok(refused)) => refused.map(|refusal| match refusal {
             Refusal::Push => refusal::PUSH.to_string(),
             Refusal::Program(name) => refusal::of_a_program(name),
-            Refusal::ServerTool => refusal::SERVER_TOOL.to_string(),
+            Refusal::ServerTool(tool) => refusal::of_a_server_tool(&tool),
         }),
         Ok(Err(NotRead)) | Err(_) => Some(refusal::NOT_READ.to_string()),
     }
