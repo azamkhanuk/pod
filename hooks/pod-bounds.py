@@ -78,7 +78,7 @@ ADVICE = (
     'The owner\'s words: "it strictly should not, include making any Jira comments or pushing the code. '
     'It should only make the local commits". '
     "Commit locally, as the git identity the repository resolves, and stop there. "
-    "Where this was a write or a push, look for no other way to do it: tell your coordinator what was refused."
+    "Where this was a write or a push, look for no other way to do it: tell the owner what was refused."
 )
 PUSH_HOOK_WHY = "a push does not leave this machine in a pod run, and here git itself refuses one"
 
