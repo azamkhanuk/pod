@@ -103,6 +103,32 @@ fn input_that_is_no_call_is_refused_in_a_bounded_session() {
 }
 
 #[test]
+fn a_call_that_cannot_be_read_is_refused_where_only_its_own_folder_is_bounded() {
+    let tree = Tree::with_a_marker();
+    let deep = format!("{}{}", "[".repeat(200), "]".repeat(200));
+    for odd in [r#""half a pair \ud83d""#, "NaN", "Infinity", "1e999", &deep] {
+        let call = |folder| {
+            format!(
+                r#"{{"hook_event_name":"PreToolUse","tool_name":"Bash","tool_input":{{"command":"gh pr create","x":{odd}}},"cwd" : {}}}"#,
+                json!(text(folder))
+            )
+        };
+        let refused = Start::hook(&tree.home, call(&tree.side)).run();
+        assert!(
+            refused.reason().contains("the hook could not read the tool call"),
+            "{odd:.40}"
+        );
+        assert!(Start::hook(&tree.home, call(&tree.main)).run().is_silent(), "{odd:.40}");
+    }
+    let named_in_a_text = json!(format!(r#""cwd": {}"#, json!(text(&tree.side))));
+    let quoted = format!(
+        r#"{{"cwd": {}, "x": {named_in_a_text}, "y": NaN}}"#,
+        json!(text(&tree.main))
+    );
+    assert!(Start::hook(&tree.home, quoted).run().is_silent());
+}
+
+#[test]
 fn a_refusal_names_the_marker_and_gives_the_owners_words() {
     let tree = Tree::with_a_marker();
     let reason = Start::hook(&tree.home, "").from(&tree.side).run().reason();

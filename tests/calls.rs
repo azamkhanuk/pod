@@ -141,8 +141,10 @@ fn a_session_that_is_not_bounded_is_refused_nothing() {
     }
 }
 
+const TIME_OF_THE_HOOK: Duration = Duration::from_secs(10);
+
 #[test]
-fn a_megabyte_is_read_to_its_end_in_seconds() {
+fn a_megabyte_is_read_to_its_end_in_the_time_a_hook_has() {
     let tree = Tree::with_a_marker();
     let push = "a push does not leave";
     for (first_refused, long_text) in [
@@ -153,6 +155,7 @@ fn a_megabyte_is_read_to_its_end_in_seconds() {
         (push, format!("echo {}", "gh api x ".repeat(110_000))),
         ("a call of `az`", format!("echo {}", "az repos list ".repeat(70_000))),
         (push, format!("git {}status", "-C -C ".repeat(170_000))),
+        (push, "git -C ".repeat(150_000)),
         (push, format!("{}{}", "$(a ".repeat(200_000), ")".repeat(200_000))),
         (push, format!("echo \"{}\"", "$( ".repeat(300_000))),
         (
@@ -161,13 +164,18 @@ fn a_megabyte_is_read_to_its_end_in_seconds() {
         ),
         (push, format!("echo \"$({})\"", "a ".repeat(500_000))),
     ] {
-        let started = Instant::now();
-        let quiet = Start::hook(&tree.home, shell_call(&tree.side, &long_text)).run();
-        let loud = Start::hook(
-            &tree.home,
-            shell_call(&tree.side, &format!("{long_text}\ngit -C . push")),
-        )
-        .run();
+        let in_time = |command: &str| {
+            let started = Instant::now();
+            let answer = Start::hook(&tree.home, shell_call(&tree.side, command)).run();
+            assert!(
+                started.elapsed() < TIME_OF_THE_HOOK,
+                "{long_text:.40}: {:?}",
+                started.elapsed()
+            );
+            answer
+        };
+        let quiet = in_time(&long_text);
+        let loud = in_time(&format!("{long_text}\ngit -C . push"));
         assert_eq!(
             quiet.is_silent(),
             first_refused == push,
@@ -178,11 +186,6 @@ fn a_megabyte_is_read_to_its_end_in_seconds() {
             loud.reason().contains(first_refused),
             "{long_text:.40}: {}",
             loud.reason()
-        );
-        assert!(
-            started.elapsed() < Duration::from_secs(20),
-            "{long_text:.40}: {:?}",
-            started.elapsed()
         );
     }
 }

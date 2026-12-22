@@ -132,12 +132,11 @@ pub fn of_command(command: &SimpleCommand) -> Option<Refusal> {
         .iter()
         .position(|word| !is_an_assignment(word))
         .filter(|_| command.has_a_head);
-    let mut read_to_the_end = HashSet::new();
+    let (mut passed_by_git, mut read_to_the_end) = (HashSet::new(), HashSet::new());
     words.iter().enumerate().find_map(|(at, word)| {
         let name = word.rsplit('/').next().unwrap_or_default().to_lowercase();
-        let after = &words[at + 1..];
         if name == "git" {
-            return is_a_push(after).then_some(Refusal::Push);
+            return is_a_push(words, at + 1, &mut passed_by_git).then_some(Refusal::Push);
         }
         let program = PROGRAMS.iter().find(|program| program.name == name)?;
         let reads = program.only_reads(words, at + 1, head == Some(at), &mut read_to_the_end);
@@ -211,18 +210,27 @@ fn is_the_same_letter(letter: char, wanted: char) -> bool {
         )
 }
 
-fn is_a_push(words: &[String]) -> bool {
-    let mut plain = Vec::new();
-    let mut words = words.iter();
-    while let Some(word) = words.next().filter(|_| plain.len() < 2) {
+fn is_a_push(words: &[String], start: usize, passed: &mut HashSet<usize>) -> bool {
+    let Some((command, after)) = next_plain_word(words, start, passed) else {
+        return false;
+    };
+    match command.as_str() {
+        "push" | "send-pack" => true,
+        "subtree" | "lfs" => next_plain_word(words, after, &mut HashSet::new()).is_some_and(|(verb, _)| verb == "push"),
+        _ => false,
+    }
+}
+
+fn next_plain_word(words: &[String], mut at: usize, passed: &mut HashSet<usize>) -> Option<(String, usize)> {
+    while let Some(word) = words.get(at).filter(|_| passed.insert(at)) {
+        at += 1;
         if GIT_OPTIONS_WITH_A_VALUE.contains(&word.as_str()) {
-            words.next();
+            at += 1;
         } else if !word.starts_with('-') {
-            plain.push(word.to_lowercase());
+            return Some((word.to_lowercase(), at));
         }
     }
-    let plain: Vec<&str> = plain.iter().map(String::as_str).collect();
-    matches!(plain[..], ["push" | "send-pack", ..] | ["subtree" | "lfs", "push"])
+    None
 }
 
 impl Program {

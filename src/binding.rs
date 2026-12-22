@@ -4,7 +4,7 @@ use std::process::Command;
 
 use crate::disk::{
     RUN, WRITE, absolute, folder_of, is_allowed, is_file, is_folder, is_there, join, naming, read_text, real, remove,
-    without_white_space_around,
+    replace, without_white_space_around,
 };
 use crate::run_files::{CONFIG, PASSED_THROUGH, RunFolder};
 use crate::session::git_folder_at;
@@ -33,6 +33,7 @@ pub fn set(folder: &str, text_file: &str) -> Result<String, String> {
     if !plugin_is_on() {
         return Err(PLUGIN_IS_OFF.to_string());
     }
+    let _until_set = tree.run.held_alone();
     let mut undo = Vec::new();
     tree.bind(&text, &mut undo).map_err(|problem| {
         for step in undo.into_iter().rev() {
@@ -66,6 +67,7 @@ pub fn clear(folder: &str) -> Result<(), String> {
         return Ok(());
     };
     let git_folder = tree.run.git_folder();
+    let _until_cleared = tree.run.held_alone();
     let left = [tree.run.hooks(), tree.run.config(), tree.run.marker()];
     if left.iter().any(|path| is_there(path)) && !is_allowed(git_folder, WRITE) {
         return Err(format!(
@@ -173,8 +175,8 @@ impl Tree {
                 self.root
             )));
         }
-        remove_if_undone(&marker, undo);
-        fs::write(&marker, text).map_err(naming(&marker))?;
+        put_back_if_undone(&marker, undo)?;
+        replace(&marker, text.as_bytes())?;
         for other in gone {
             if holds_include(&shared, &other)? {
                 git(&["config", "--file", &shared, "--unset-all", &include_key(&other)])?;
@@ -292,6 +294,18 @@ fn remove_if_undone(path: &str, undo: &mut Vec<Step>) {
         let path = path.to_string();
         undo.push(Box::new(move || Ok(remove(&path)?)));
     }
+}
+
+fn put_back_if_undone(path: &str, undo: &mut Vec<Step>) -> io::Result<()> {
+    match fs::read(path) {
+        Ok(held) => {
+            let path = path.to_string();
+            undo.push(Box::new(move || Ok(replace(&path, &held)?)));
+        }
+        Err(problem) if problem.kind() == ErrorKind::NotFound => remove_if_undone(path, undo),
+        Err(problem) => return Err(naming(path)(problem)),
+    }
+    Ok(())
 }
 
 fn plugin_is_on() -> bool {

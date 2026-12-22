@@ -2,7 +2,7 @@
 
 use std::ffi::{OsStr, OsString};
 use std::fs;
-use std::io::Write;
+use std::io::{ErrorKind, Write};
 use std::ops::Deref;
 use std::os::unix::fs::PermissionsExt;
 use std::path::{Path, PathBuf};
@@ -18,14 +18,18 @@ pub struct Scratch(PathBuf);
 impl Scratch {
     pub fn new() -> Scratch {
         static MADE: AtomicU32 = AtomicU32::new(0);
-        let name = format!(
-            "pod-bounds-{}-{}",
-            std::process::id(),
-            MADE.fetch_add(1, Ordering::Relaxed)
-        );
-        let folder = std::env::temp_dir().join(name);
-        fs::create_dir(&folder).unwrap();
-        Scratch(folder.canonicalize().unwrap())
+        loop {
+            let name = format!(
+                "pod-bounds-{}-{}",
+                std::process::id(),
+                MADE.fetch_add(1, Ordering::Relaxed)
+            );
+            let folder = std::env::temp_dir().join(name);
+            match fs::create_dir(&folder) {
+                Ok(()) => return Scratch(folder.canonicalize().unwrap()),
+                Err(problem) => assert_eq!(problem.kind(), ErrorKind::AlreadyExists, "{problem}"),
+            }
+        }
     }
 }
 

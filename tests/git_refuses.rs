@@ -3,8 +3,9 @@ mod common;
 use std::fs;
 use std::path::Path;
 use std::process::Command;
+use std::time::{Duration, Instant};
 
-use common::{Answer, STANDING_TEXT, Tree, mode_of, names_in, output_of, path_of_a_session, set_mode, text};
+use common::{Answer, STANDING_TEXT, Tree, mode_of, names_in, output_of, path_of_a_session, program, set_mode, text};
 
 const INCLUDE: &str = "includeIf.gitdir:./worktrees/side.path";
 const GONE: &str = "includeIf.gitdir:./worktrees/gone.path";
@@ -423,4 +424,77 @@ fn set_refuses_a_folder_that_shares_the_git_folder_of_its_repository() {
             .iter()
             .any(|name| name.starts_with("pod-"))
     );
+}
+
+#[test]
+fn a_second_set_that_fails_at_its_marker_or_after_it_leaves_the_text_of_the_first() {
+    let tree = Tree::bounded();
+    let file = tree.home.join("long.md");
+    fs::write(&file, "Later words. ".repeat(1000)).unwrap();
+    let mut on_a_full_disk = Command::new("/bin/sh");
+    on_a_full_disk
+        .arg("-c")
+        .arg("trap '' XFSZ; ulimit -f 4; exec \"$@\"")
+        .arg("sh")
+        .arg(program())
+        .args(["set", "--worktree", text(&tree.side), "--text-file", text(&file)])
+        .env("PATH", path_of_a_session())
+        .env("HOME", &*tree.home);
+    let cut_off = Answer::of(output_of(&mut on_a_full_disk, b""));
+    tree.git(&tree.main, &["config", GONE, "worktrees/gone/pod-bounds.gitconfig"]);
+    tree.path_with_a_stand_in_git(
+        "case \"$*\" in *--git-path*) /bin/rm \"$0\"; PATH=/usr/bin:/bin exec git \"$@\";; esac",
+    );
+    let git_that_goes = std::env::join_paths([&tree.home.join("stand-in"), program().parent().unwrap()]).unwrap();
+    let after_it = tree.set(&tree.side, "Later words.\n").with("PATH", git_that_goes).run();
+    assert!(after_it.said.contains("`git` could not be started"), "{after_it:?}");
+    for answer in [cut_off, after_it] {
+        assert_eq!(answer.code, Some(1), "{answer:?}");
+        assert!(answer.said.ends_with("so nothing was set\n"), "{answer:?}");
+        assert_eq!(fs::read_to_string(tree.marker()).unwrap(), STANDING_TEXT);
+        assert_eq!(tree.left_by_set(), LEFT);
+    }
+}
+
+#[test]
+fn a_set_waits_for_one_that_is_under_way_and_is_not_undone_with_it() {
+    let tree = Tree::unbounded();
+    let sign = |name: &str| tree.home.join(name);
+    let path = tree.path_with_a_stand_in_git(&format!(
+        "cd '{}'\ncase \"$WHO $*\" in\n\
+         first*--git-path*) touch first-is-in; until [ -e go ]; do sleep 0.02; done; echo /elsewhere; exit 0;;\n\
+         second*) touch second-is-in;;\nesac",
+        text(&tree.home)
+    ));
+    let start = |who| tree.set(&tree.side, STANDING_TEXT).with("PATH", &path).with("WHO", who);
+    let (first, second) = (start("first"), start("second"));
+    std::thread::scope(|scope| {
+        let first = scope.spawn(|| first.run());
+        while !sign("first-is-in").exists() && !first.is_finished() {
+            std::thread::yield_now();
+        }
+        let second = scope.spawn(|| second.run());
+        let given_up = Instant::now() + Duration::from_secs(1);
+        while !sign("second-is-in").exists() && Instant::now() < given_up {
+            std::thread::yield_now();
+        }
+        while sign("second-is-in").exists() && !second.is_finished() {
+            std::thread::yield_now();
+        }
+        fs::write(sign("go"), "").unwrap();
+        assert_eq!(first.join().unwrap().code, Some(1));
+        assert_eq!(second.join().unwrap().code, Some(0));
+    });
+    assert_eq!(tree.left_by_set(), LEFT);
+    assert_eq!(tree.says(INCLUDE).len(), 1);
+}
+
+#[test]
+fn a_second_set_puts_its_text_in_the_place_of_the_first_in_one_step() {
+    let tree = Tree::bounded();
+    let open_since_the_first = tree.home.join("first.md");
+    fs::hard_link(tree.marker(), &open_since_the_first).unwrap();
+    assert_eq!(tree.set(&tree.side, "Later words.\n").run().code, Some(0));
+    assert_eq!(fs::read_to_string(tree.marker()).unwrap(), "Later words.\n");
+    assert_eq!(fs::read_to_string(open_since_the_first).unwrap(), STANDING_TEXT);
 }

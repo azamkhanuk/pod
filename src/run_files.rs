@@ -1,4 +1,4 @@
-use std::fs;
+use std::fs::{self, File};
 use std::io;
 
 use crate::disk::{RUN, is_allowed, join, naming, replace_with_a_script};
@@ -47,6 +47,12 @@ impl RunFolder {
 
     pub fn git_folder(&self) -> &str {
         &self.git_folder
+    }
+
+    pub fn held_alone(&self) -> io::Result<File> {
+        let folder = File::open(&self.git_folder)?;
+        folder.lock()?;
+        Ok(folder)
     }
 
     pub fn marker(&self) -> String {

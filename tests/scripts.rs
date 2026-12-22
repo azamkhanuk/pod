@@ -111,7 +111,7 @@ fn a_build_puts_the_program_in_place() {
     let folder = text(&checkout.folder);
     let wanted = format!(
         "--remap-path-prefix=<home>=/home\u{1f}--remap-path-prefix={folder}=/pod \
-         build --release --locked --target aarch64-apple-darwin"
+         build --release --locked --target aarch64-apple-darwin --target-dir target"
     );
     assert_eq!(fs::read_to_string(checkout.built()).unwrap(), wanted);
     assert_eq!(mode_of(&checkout.built()), 0o755);
@@ -121,7 +121,9 @@ fn a_build_puts_the_program_in_place() {
 fn a_build_that_fails_leaves_the_program_that_was_there() {
     let checkout = Checkout::new();
     fs::create_dir(checkout.folder.join("bin")).unwrap();
-    for build in ["exit 7", "printf '%s' \"$HOME\" > \"$made\""] {
+    fs::create_dir_all(checkout.folder.join("target/aarch64-apple-darwin/release")).unwrap();
+    checkout.write("target/aarch64-apple-darwin/release/pod-bounds", "of an earlier build");
+    for build in ["exit 7", "exit 0", "printf '%s' \"$HOME\" > \"$made\""] {
         fs::write(checkout.built(), "earlier").unwrap();
         checkout.with_a_cargo(build, "exit 0");
         assert_ne!(checkout.run("scripts/build.sh", &[]).code, Some(0));
@@ -168,6 +170,7 @@ fn a_release_is_one_commit_that_adds_the_program_and_is_not_pushed() {
             .next()
             .unwrap()
             .to_string();
+        assert!(folder.starts_with(text(&checkout.home)), "{folder}");
         assert_eq!(
             fs::read_to_string(Path::new(&folder).join("bin/pod-bounds")).unwrap(),
             version
@@ -177,7 +180,13 @@ fn a_release_is_one_commit_that_adds_the_program_and_is_not_pushed() {
 
 #[test]
 fn a_release_is_refused_and_the_branch_left_as_it_was() {
-    let cases: [(&str, Change); 9] = [
+    let cases: [(&str, Change); 11] = [
+        ("there is no branch release here", &|checkout| {
+            drop(checkout.git(&["branch", "-q", "-m", "release", "elsewhere"]))
+        }),
+        ("release lacks commits that origin/release has", &|checkout| {
+            drop(checkout.git(&["update-ref", "refs/remotes/origin/release", "main"]))
+        }),
         ("this checkout is not on main", &|checkout| {
             drop(checkout.git(&["switch", "-q", "-c", "other"]))
         }),
@@ -216,7 +225,8 @@ fn a_release_is_refused_and_the_branch_left_as_it_was() {
     for (why, change) in cases {
         let checkout = Checkout::new();
         change(&checkout);
-        let before = checkout.git(&["rev-parse", "release"]);
+        let branches = || checkout.git(&["for-each-ref", "--format=%(refname) %(objectname)"]);
+        let before = branches();
         let answer = checkout.run("scripts/release.sh", &[]);
         assert_eq!(answer.code, Some(1), "{why}: {answer:?}");
         assert!(
@@ -225,7 +235,35 @@ fn a_release_is_refused_and_the_branch_left_as_it_was() {
                 .ends_with(&format!("release: {why}, so nothing was released\n")),
             "{why}: {answer:?}"
         );
-        assert_eq!(checkout.git(&["rev-parse", "release"]), before, "{why}");
+        assert_eq!(branches(), before, "{why}");
         assert_eq!(checkout.git(&["worktree", "list"]).lines().count(), 1, "{why}");
+    }
+}
+
+#[test]
+fn a_release_that_cannot_be_put_on_its_branch_leaves_no_work_tree_behind() {
+    let taken = Checkout::new();
+    taken.git(&["worktree", "add", "-q", "../taken", "release"]);
+    let unsigned = Checkout::new();
+    unsigned.write(".git/hooks/pre-merge-commit", "#!/bin/sh\nexit 1\n");
+    unsigned.write(".git/hooks/pre-commit", "#!/bin/sh\nexit 1\n");
+    for hook in ["pre-merge-commit", "pre-commit"] {
+        set_mode(&unsigned.folder.join(".git/hooks").join(hook), 0o755);
+    }
+    for (checkout, why, trees) in [
+        (taken, "release is checked out in another work tree", 2),
+        (unsigned, "the release could not be committed", 1),
+    ] {
+        let before = checkout.git(&["rev-parse", "release"]);
+        let answer = checkout.run("scripts/release.sh", &[]);
+        assert_eq!(answer.code, Some(1), "{why}: {answer:?}");
+        assert!(
+            answer
+                .said
+                .ends_with(&format!("release: {why}, so nothing was released\n")),
+            "{answer:?}"
+        );
+        assert_eq!(checkout.git(&["rev-parse", "release"]), before, "{why}");
+        assert_eq!(checkout.git(&["worktree", "list"]).lines().count(), trees, "{why}");
     }
 }

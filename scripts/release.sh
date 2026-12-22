@@ -14,6 +14,13 @@ version_on() {
 
 [ "$(git branch --show-current)" = main ] || refuse "this checkout is not on main"
 [ -z "$(git status --porcelain)" ] || refuse "main has work that is not committed"
+git show-ref --quiet --verify refs/heads/release || refuse "there is no branch release here"
+if git worktree list --porcelain | grep -qxF "branch refs/heads/release"; then
+  refuse "release is checked out in another work tree"
+fi
+if git show-ref --quiet --verify refs/remotes/origin/release; then
+  git merge-base --is-ancestor origin/release release || refuse "release lacks commits that origin/release has"
+fi
 new=$(version_on main)
 released=$(version_on release)
 highest=$(printf '%s\n' "$released" "$new" | sort -V | tail -n 1)
@@ -26,17 +33,16 @@ export POD_BOUNDS_PROGRAM
 cargo test --locked || refuse "the Rust tests fail against the built program"
 /usr/bin/python3 -m unittest discover -s test || refuse "the Python tests fail against the built program"
 
-folder=$(mktemp -d)/release
+folder=$(mktemp -d "${TMPDIR:-/tmp}/pod-release.XXXXXX")/release
+trap 'git worktree remove --force "$folder"' EXIT
 git worktree add --quiet --detach "$folder" release
-if ! git -C "$folder" merge --quiet --no-ff --no-commit main; then
-  git worktree remove --force "$folder"
-  refuse "main could not be merged into release"
-fi
+git -C "$folder" merge --quiet --no-ff --no-commit main || refuse "main could not be merged into release"
 mkdir -p "$folder/bin"
 cp bin/pod-bounds "$folder/bin/pod-bounds"
 git -C "$folder" add --force bin/pod-bounds
-git -C "$folder" commit --quiet -m "chore: release $new"
+git -C "$folder" commit --quiet -m "chore: release $new" || refuse "the release could not be committed"
 git branch --quiet --force release "$(git -C "$folder" rev-parse HEAD)"
+trap - EXIT
 
 echo "release $new is committed on release, in $folder"
 echo "Scan that folder for names. Then, on the owner's yes:"

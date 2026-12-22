@@ -98,9 +98,19 @@ pub fn naming(path: &str) -> impl Fn(io::Error) -> io::Error {
 }
 
 pub fn replace_with_a_script(path: &str, text: &str) -> io::Result<()> {
+    replace_by(path, text.as_bytes(), |own_copy| {
+        fs::set_permissions(own_copy, Permissions::from_mode(0o755))
+    })
+}
+
+pub fn replace(path: &str, text: &[u8]) -> io::Result<()> {
+    replace_by(path, text, |_| Ok(()))
+}
+
+fn replace_by(path: &str, text: &[u8], finish: impl FnOnce(&str) -> io::Result<()>) -> io::Result<()> {
     let own_copy = join(folder_of(path), &format!(".pod-{}", std::process::id()));
     let written = fs::write(&own_copy, text)
-        .and_then(|()| fs::set_permissions(&own_copy, Permissions::from_mode(0o755)))
+        .and_then(|()| finish(&own_copy))
         .and_then(|()| fs::rename(&own_copy, path))
         .map_err(naming(&own_copy));
     if written.is_err() {

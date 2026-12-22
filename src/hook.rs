@@ -1,7 +1,7 @@
 use std::io::ErrorKind;
 use std::panic::{UnwindSafe, catch_unwind};
 
-use serde_json::{Map, Value, json};
+use serde_json::{Deserializer, Map, Value, json};
 
 use crate::disk::read_text;
 use crate::judge::refusal_of_text;
@@ -17,12 +17,18 @@ pub struct Answer {
 }
 
 pub fn answer(raw: &[u8], project: Option<String>, started_in: Option<String>) -> Answer {
-    let call = serde_json::from_str::<Map<String, Value>>(&String::from_utf8_lossy(raw)).ok();
-    let named = call.as_ref().and_then(|call| call.get("cwd")?.as_str());
-    let folders: Vec<String> = [project, started_in, named.map(str::to_string)]
-        .into_iter()
-        .flatten()
-        .collect();
+    let raw = String::from_utf8_lossy(raw);
+    let call = serde_json::from_str::<Map<String, Value>>(&raw).ok();
+    let named = match &call {
+        Some(call) => call
+            .get("cwd")
+            .and_then(Value::as_str)
+            .map(str::to_string)
+            .into_iter()
+            .collect(),
+        None => folders_named_in(&raw),
+    };
+    let folders: Vec<String> = [project, started_in].into_iter().flatten().chain(named).collect();
     let Some(run) = bounds_in_force(&folders) else {
         return Answer::default();
     };
@@ -41,6 +47,15 @@ pub fn answer(raw: &[u8], project: Option<String>, started_in: Option<String>) -
         }
         _ => Answer::default(),
     }
+}
+
+fn folders_named_in(input_that_is_no_call: &str) -> Vec<String> {
+    input_that_is_no_call
+        .split("\"cwd\"")
+        .skip(1)
+        .filter_map(|after| after.trim_start().strip_prefix(':'))
+        .filter_map(|value| Deserializer::from_str(value).into_iter().next()?.ok())
+        .collect()
 }
 
 #[derive(Debug, PartialEq)]
