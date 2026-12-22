@@ -1,6 +1,9 @@
 pub mod command_line;
 pub mod disk;
 pub mod hook;
+pub mod judge;
+pub mod reader;
 pub mod refusal;
+pub mod rules;
 pub mod run_files;
 pub mod session;

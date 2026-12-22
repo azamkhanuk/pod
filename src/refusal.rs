@@ -1,4 +1,16 @@
 pub const NOT_A_CALL: &str = "the hook could not read the tool call, so it fails closed";
+pub const NOT_READ: &str = "the guard could not read this call, so it fails closed";
+pub const PUSH: &str = "a push does not leave this machine in a pod run, and a push named inside another command is refused too, \
+     so reword a command that only names one, or give a commit its message in a file";
+pub const SERVER_TOOL: &str = "a tool of a server that writes is not used in a pod run";
+
+pub fn of_a_program(program: &str) -> String {
+    format!(
+        "a call of `{program}` is let through only where it is a known read: \
+         read a ticket or a pull request with `context-central fetch`, \
+         and reword a command that only names the program"
+    )
+}
 
 pub fn words(marker: &str, why: &str) -> String {
     format!(
