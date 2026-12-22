@@ -50,6 +50,4 @@ git -C "$folder" fetch --quiet . HEAD:release || refuse "the branch release coul
 trap - EXIT
 
 echo "release $new is committed on release, in $folder"
-echo "Scan that folder for names. Then, on the owner's yes:"
-echo "  git push origin main release"
-echo "  git worktree remove $folder"
+echo "Nothing is pushed. scripts/publish.sh does that, on GitHub, once the checks pass on main."

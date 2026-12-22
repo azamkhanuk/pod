@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.4.3
+
+- GitHub now builds the program and puts out each release, once the checks pass on `main`. Each one is on the repository's Releases page. The bounds work as they did.
+
 ## 0.4.2
 
 - pod holds no Python any more: the old program, its tests, and the script that took out an install made with `install.sh` are gone. The bounds work as they did.
