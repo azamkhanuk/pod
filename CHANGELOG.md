@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.3.0
+
+- A command is refused where pod's own program is missing, crashes or takes more than ten seconds. Before, the command ran unseen. This holds for every session, and `claude plugin disable pod@azamkhanuk` in a terminal takes it away.
+- pod needs Claude Code 2.1.295 or later.
+
 ## 0.2.0
 
 - pod needs a Mac with Apple silicon, an M1 or later. On an Intel Mac its program does not start.

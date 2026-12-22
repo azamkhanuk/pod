@@ -66,6 +66,11 @@ class ThePlugin(unittest.TestCase):
             hook, = entry["hooks"]
             self.assertEqual((hook["type"], hook["command"], hook["args"]), ("command", "${CLAUDE_PLUGIN_ROOT}/bin/pod-bounds", []))
 
+    def test_a_hook_that_fails_blocks_the_call_and_never_the_start_of_a_session(self):
+        before, start = (hooks_of(REPO, event)[0]["hooks"][0] for event in ("PreToolUse", "SessionStart"))
+        self.assertEqual((before.get("onFailure"), before.get("timeout")), ("block", 10))
+        self.assertEqual(set(start), {"type", "command", "args"})
+
     def test_an_installed_copy_refuses_a_push_in_a_bounded_work_tree_and_passes_a_read(self):
         home, _, side = bounded_tree(self)
         root = installed_copy(home)

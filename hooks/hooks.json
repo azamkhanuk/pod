@@ -7,7 +7,9 @@
           {
             "type": "command",
             "command": "${CLAUDE_PLUGIN_ROOT}/bin/pod-bounds",
-            "args": []
+            "args": [],
+            "onFailure": "block",
+            "timeout": 10
           }
         ]
       }
