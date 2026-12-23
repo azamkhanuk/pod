@@ -175,8 +175,12 @@ mod tests {
 
     #[test]
     fn the_real_path_of_what_is_not_there_is_that_of_the_nearest_folder_that_is() {
-        assert_eq!(real("/tmp"), "/private/tmp");
-        assert_eq!(real("/tmp/no such/folder/"), "/private/tmp/no such/folder");
+        let link = std::env::temp_dir().join(format!("a link to usr {}", std::process::id()));
+        std::os::unix::fs::symlink("/usr", &link).unwrap();
+        let named = link.to_str().unwrap();
+        let found = (real(named), real(&format!("{named}/no such/folder/")));
+        fs::remove_file(&link).unwrap();
+        assert_eq!(found, ("/usr".to_string(), "/usr/no such/folder".to_string()));
         assert_eq!(real("/no such/folder"), "/no such/folder");
         assert_eq!(real("/"), "/");
         let here = std::env::current_dir().unwrap();
