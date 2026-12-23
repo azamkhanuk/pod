@@ -52,9 +52,9 @@ claude plugin enable pod@azamkhanuk
 
 ## Build
 
-`scripts/build.sh` builds the program into `bin/`. It needs Rust, from [rustup](https://rustup.rs).
+`scripts/build.sh` builds the program, runs the tests against it and puts it in `bin/`, which is committed with the source it was built from. It needs a Mac with Apple silicon and Rust, from [rustup](https://rustup.rs).
 
-A push to `main` that raises the version in `.claude-plugin/plugin.json`, with a section for it in `CHANGELOG.md`, goes out by itself: once the checks pass, GitHub builds the program, moves the `release` branch and publishes the release. Nothing is merged or pushed to `release` by hand.
+A push to `main` that raises the version in `.claude-plugin/plugin.json`, with a section for it in `CHANGELOG.md`, goes out by itself once the checks pass. The `release` branch follows `main` and is never merged or pushed to by hand.
 
 ## Licence
 

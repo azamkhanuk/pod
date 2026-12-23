@@ -133,14 +133,3 @@ fn the_command_of_an_installed_copy_sets_shows_and_clears_a_work_tree() {
     assert!(run(&["clear", "--worktree", side]).is_silent());
     assert_eq!(run(&["show", "--worktree", side]).printed, "not bounded\n");
 }
-
-#[test]
-fn the_built_program_is_kept_out_of_the_source() {
-    let git = |words: &[&str]| {
-        let mut command = Command::new("git");
-        command.args(["-C", REPO]).args(words);
-        Answer::of(output_of(&mut command, b"")).printed
-    };
-    assert_eq!(git(&["ls-files", "bin"]), "");
-    assert_eq!(git(&["check-ignore", "bin/pod-bounds"]), "bin/pod-bounds\n");
-}

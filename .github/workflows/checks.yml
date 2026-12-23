@@ -22,8 +22,8 @@ jobs:
       - run: claude plugin validate . --strict
 
   test:
-    runs-on: macos-latest
-    timeout-minutes: 20
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
     steps:
       - uses: actions/checkout@v7
       - uses: actions/setup-node@v7
@@ -34,8 +34,7 @@ jobs:
         run: |
           git clone -q --depth 1 --branch release https://github.com/azamkhanuk/context-central "$RUNNER_TEMP/context-central"
           echo "$RUNNER_TEMP/context-central/bin" >> "$GITHUB_PATH"
+      - run: scripts/check-program.sh
       - run: cargo fmt --check
       - run: cargo clippy --locked --all-targets -- -D warnings
-      - run: scripts/build.sh
-      - name: Try the built program
-        run: POD_BOUNDS_PROGRAM="$PWD/bin/pod-bounds" cargo test --locked
+      - run: cargo test --locked

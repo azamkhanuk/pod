@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.4.4
+
+- The program is built and tested on the author's Mac again, and is on `main` beside the source it was built from. A release no longer waits for a Mac of GitHub's. The bounds work as they did.
+
 ## 0.4.3
 
 - GitHub now builds the program and puts out each release, once the checks pass on `main`. Each one is on the repository's Releases page.
