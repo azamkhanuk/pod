@@ -69,6 +69,13 @@ fn the_manifest_names_the_plugin_its_version_and_the_plugin_it_needs() {
 }
 
 #[test]
+fn the_newest_section_of_the_changelog_is_that_of_the_version() {
+    let changelog = fs::read_to_string(Path::new(REPO).join("CHANGELOG.md")).unwrap();
+    let newest = changelog.lines().find_map(|line| line.strip_prefix("## ")).unwrap();
+    assert_eq!(read(".claude-plugin/plugin.json")["version"], newest);
+}
+
+#[test]
 fn the_hooks_run_before_each_tool_the_bounds_are_about_and_at_each_start_of_a_session() {
     let (tools, _) = matcher_and_hook("PreToolUse");
     let is_matched = |tool: &str| {

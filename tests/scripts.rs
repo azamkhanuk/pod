@@ -24,7 +24,7 @@ impl Checkout {
             fs::create_dir_all(folder.join(made)).unwrap();
         }
         fs::create_dir(&programs).unwrap();
-        for script in ["scripts/build.sh", "scripts/release.sh"] {
+        for script in ["scripts/build.sh", "scripts/release.sh", "scripts/publish.sh"] {
             fs::copy(Path::new(REPO).join(script), folder.join(script)).unwrap();
         }
         let checkout = Checkout { home, folder, programs };
@@ -90,6 +90,31 @@ impl Checkout {
     fn built(&self) -> PathBuf {
         self.folder.join("bin/pod-bounds")
     }
+
+    fn on_github() -> Checkout {
+        let checkout = Checkout::new();
+        let origin = text(&checkout.home.join("origin.git")).to_string();
+        checkout.git(&["init", "-q", "--bare", &origin]);
+        checkout.git(&["remote", "add", "origin", &origin]);
+        checkout.git(&["push", "-q", "origin", "main", "release"]);
+        checkout.git(&["branch", "-q", "-D", "release"]);
+        let page = text(&checkout.page()).to_string();
+        let gh = format!(
+            "#!/bin/sh\ncase \"$2\" in\nview) [ -e '{page}' ];;\ncreate) printf '%s\\n' \"$@\" > '{page}';;\nesac\n"
+        );
+        fs::write(checkout.programs.join("gh"), gh).unwrap();
+        set_mode(&checkout.programs.join("gh"), 0o755);
+        checkout.with_a_cargo("printf 'the program' > \"$made\"; chmod 755 \"$made\"", "exit 0");
+        checkout
+    }
+
+    fn page(&self) -> PathBuf {
+        self.home.join("page.txt")
+    }
+
+    fn out(&self) -> String {
+        self.git(&["ls-remote", "origin"])
+    }
 }
 
 #[test]
@@ -150,7 +175,7 @@ fn a_release_is_one_commit_that_adds_the_program_and_is_not_pushed() {
         let before = checkout.git(&["rev-parse", "release"]);
         let answer = checkout.run("scripts/release.sh", &[]);
         assert_eq!(answer.code, Some(0), "{answer:?}");
-        assert!(answer.printed.contains("git push origin main release"), "{answer:?}");
+        assert!(answer.printed.contains("Nothing is pushed."), "{answer:?}");
         let parents = checkout.git(&["show", "-s", "--format=%P|%s|%an", "release"]);
         let main = checkout.git(&["rev-parse", "main"]);
         assert_eq!(parents, format!("{before} {main}|chore: release {version}|Somebody"));
@@ -314,4 +339,84 @@ fn a_commit_that_came_to_the_branch_release_meanwhile_is_kept() {
         "{answer:?}"
     );
     assert_eq!(checkout.git(&["log", "-1", "--format=%s", "release"]).trim(), "other");
+}
+
+#[test]
+fn a_higher_version_goes_out_on_the_branch_under_its_tag_and_on_a_page_with_its_notes() {
+    let checkout = Checkout::on_github();
+    let answer = checkout.run("scripts/publish.sh", &[]);
+    assert_eq!(answer.code, Some(0), "{answer:?}");
+    checkout.git(&["fetch", "-q", "--tags", "origin"]);
+    let released = checkout.git(&["rev-parse", "origin/release"]);
+    assert_eq!(checkout.git(&["rev-parse", "pod--v0.2.0^{commit}"]), released);
+    assert_eq!(checkout.git(&["show", "pod--v0.2.0:bin/pod-bounds"]), "the program");
+    let main = checkout.git(&["rev-parse", "origin/main"]);
+    assert_eq!(checkout.git(&["rev-parse", "pod--v0.2.0^2"]), main);
+    let page = fs::read_to_string(checkout.page()).unwrap();
+    let wanted = [
+        "release",
+        "create",
+        "pod--v0.2.0",
+        "--verify-tag",
+        "--title",
+        "pod 0.2.0",
+        "--notes",
+        "- More.",
+    ];
+    assert_eq!(page.lines().collect::<Vec<_>>(), wanted);
+}
+
+#[test]
+fn a_version_that_is_out_is_not_built_again_and_gets_only_what_it_lacks() {
+    let checkout = Checkout::on_github();
+    assert_eq!(checkout.run("scripts/publish.sh", &[]).code, Some(0));
+    checkout.write(
+        "CHANGELOG.md",
+        "# Changelog\n\n## 0.2.0\n\n- Reworded.\n\n## 0.1.0\n\n- Older.\n",
+    );
+    checkout.commit("no new version");
+    checkout.with_a_cargo("exit 7", "exit 7");
+    let before = (checkout.out(), fs::read(checkout.page()).unwrap());
+    let answer = checkout.run("scripts/publish.sh", &[]);
+    assert_eq!(answer.code, Some(0), "{answer:?}");
+    assert!(answer.printed.contains("pod--v0.2.0 is out already"), "{answer:?}");
+    assert_eq!((checkout.out(), fs::read(checkout.page()).unwrap()), before);
+    checkout.git(&["push", "-q", "origin", ":refs/tags/pod--v0.2.0"]);
+    checkout.git(&["tag", "-d", "pod--v0.2.0"]);
+    fs::remove_file(checkout.page()).unwrap();
+    assert_eq!(checkout.run("scripts/publish.sh", &[]).code, Some(0));
+    assert!(checkout.out().contains("refs/tags/pod--v0.2.0"));
+    let page = fs::read_to_string(checkout.page()).unwrap();
+    assert!(page.ends_with("--notes\n- Reworded.\n"), "{page}");
+}
+
+#[test]
+fn a_version_that_cannot_be_released_puts_nothing_out() {
+    for (build, test) in [("exit 7", "exit 0"), ("printf x > \"$made\"", "exit 7")] {
+        let checkout = Checkout::on_github();
+        checkout.with_a_cargo(build, test);
+        let before = checkout.out();
+        let answer = checkout.run("scripts/publish.sh", &[]);
+        assert_eq!(answer.code, Some(1), "{answer:?}");
+        assert_eq!(checkout.out(), before);
+        assert!(!checkout.page().exists());
+    }
+}
+
+#[test]
+fn a_run_for_an_older_commit_leaves_the_later_version_that_is_out() {
+    let checkout = Checkout::on_github();
+    let older = checkout.git(&["rev-parse", "main"]);
+    checkout.describe("0.3.0");
+    checkout.commit("third");
+    assert_eq!(checkout.run("scripts/publish.sh", &[]).code, Some(0));
+    let before = checkout.out();
+    checkout.git(&["reset", "-q", "--hard", &older]);
+    let answer = checkout.run("scripts/publish.sh", &[]);
+    assert_eq!(answer.code, Some(0), "{answer:?}");
+    assert!(
+        answer.printed.contains("a later version than 0.2.0 is out already"),
+        "{answer:?}"
+    );
+    assert_eq!(checkout.out(), before);
 }

@@ -20,6 +20,7 @@
 {"as": "command", "text": "gh release create v1", "comes_to": "gh"}
 {"as": "command", "text": "gh repo create x", "comes_to": "gh"}
 {"as": "command", "text": "gh workflow run ci", "comes_to": "gh"}
+{"as": "command", "text": "sudo gh event subscription create", "comes_to": "gh"}
 {"as": "command", "text": "/opt/homebrew/bin/gh pr create", "comes_to": "gh"}
 {"as": "command", "text": "gh auth login", "comes_to": "gh"}
 {"as": "command", "text": "npm test && gh pr create", "comes_to": "gh"}

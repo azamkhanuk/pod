@@ -52,7 +52,9 @@ claude plugin enable pod@azamkhanuk
 
 ## Build
 
-`scripts/build.sh` builds the program into `bin/`, and `scripts/release.sh` puts a release of it on the `release` branch and pushes nothing. Both need Rust, from [rustup](https://rustup.rs).
+`scripts/build.sh` builds the program into `bin/`. It needs Rust, from [rustup](https://rustup.rs).
+
+A push to `main` that raises the version in `.claude-plugin/plugin.json`, with a section for it in `CHANGELOG.md`, goes out by itself: once the checks pass, GitHub builds the program, moves the `release` branch and publishes the release. Nothing is merged or pushed to `release` by hand.
 
 ## Licence
 
